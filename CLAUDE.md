@@ -43,6 +43,7 @@ Framework: v2.0 (https://github.com/pedrohrsm-crypto/framework-aprendido)
 - `npm ci`, nunca `npm install`.
 - Commit no formato `tipo(frente): texto (#issue)` — o tipo (`feat`, `fix`, `docs`…) alimenta as métricas; a issue dá rastreabilidade.
 - Nada entra na `main` sem PR, sem os checks verdes e sem o veredito `aprovar` do `pm-revisor`.
+- Sem identificador de modelo em código, README, docs, título de PR ou texto livre. **Exceção:** as linhas de atribuição que o sistema indica nos commits (`Co-Authored-By: …`, `Claude-Session: …`) e no rodapé do corpo do PR são permitidas (decisão do Maestro dos MVPs, 03-Dez-2026, conforme o brief do programa). Não se reescreve histórico por causa desses rodapés.
 
 ## Método (seção 18 §8 do framework; skill `metodo`)
 - O framework é a base de todos os níveis, no tamanho do contexto de cada um. A skill `metodo` responde por nível: **G** (Maestro), **M** (PM), **P** (agente de área e analista), **PP** (subagente). Peça o seu nível e não leia capítulo inteiro sem motivo; o que faltar, peça ao nível de cima.

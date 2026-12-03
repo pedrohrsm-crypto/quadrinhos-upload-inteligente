@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portoes:
+    name: Portões (lint, typecheck, test, e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: lint (exit 0 e saída vazia)
+        run: |
+          out="$(npm run --silent lint 2>&1)" || { echo "$out"; exit 1; }
+          if [ -n "$out" ]; then echo "$out"; echo "::error::lint com saída"; exit 1; fi
+      - name: typecheck
+        run: npm run typecheck
+      - name: test
+        run: npm test
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+      - name: e2e
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

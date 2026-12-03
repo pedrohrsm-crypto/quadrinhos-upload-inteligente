@@ -1,0 +1,54 @@
+/* Tokens de cor: todo valor de cor da interface vem daqui, com par no tema escuro. */
+:root {
+  --cor-fundo: #fafaf7;
+  --cor-superficie: #ffffff;
+  --cor-texto: #1d1d1f;
+  --cor-texto-suave: #55555c;
+  --cor-borda: #d9d9de;
+  --cor-destaque: #b4231b;
+  --cor-sucesso: #1f7a3a;
+  --cor-alerta: #8a5a00;
+  --cor-erro: #b3261e;
+  --raio: 0.5rem;
+  --espaco: 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cor-fundo: #141416;
+    --cor-superficie: #1d1d21;
+    --cor-texto: #f1f1f3;
+    --cor-texto-suave: #b0b0b8;
+    --cor-borda: #34343b;
+    --cor-destaque: #ff6b5e;
+    --cor-sucesso: #5fd38a;
+    --cor-alerta: #f2c14e;
+    --cor-erro: #ff8a80;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  line-height: 1.5;
+}
+
+.topo {
+  padding: var(--espaco);
+  border-bottom: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+}
+
+.topo { display: flex; flex-wrap: wrap; gap: var(--espaco); align-items: center; justify-content: space-between; }
+
+.menu { display: flex; gap: var(--espaco); }
+
+.menu a { color: var(--cor-texto); }
+
+.marca { color: var(--cor-destaque); font-weight: 700; text-decoration: none; }
+
+.conteudo { max-width: 72rem; margin: 0 auto; padding: var(--espaco); }

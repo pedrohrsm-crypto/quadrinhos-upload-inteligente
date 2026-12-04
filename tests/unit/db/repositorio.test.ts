@@ -207,7 +207,8 @@ describe("correções da revisão do PR #14", () => {
     const v3 = versaoComPaginas();
     enviarRevisao(db, v3);
     aprovarVersao(db, v3); // publicada = v3
-    expect(codigoDoErro(() => enviarRevisao(db, v2))).toBe("VERSAO_DESATUALIZADA");
+    expect(() => enviarRevisao(db, v2)).toThrow(/não é mais nova que a publicada/);
+    expect(codigoDoErro(() => enviarRevisao(db, v2))).toBe("ESTADO_INVALIDO");
     expect(estado(v2)).toBe("rascunho");
     expect(listarFilaModeracao(db)).toEqual([]);
     expect(obterVersaoPublicada(db, episodioId)?.versao.id).toBe(v3);

@@ -34,7 +34,6 @@ export type CodigoDoErro =
   | "JA_PUBLICADO"
   | "NAO_PUBLICADO"
   | "REVISAO_PENDENTE"
-  | "VERSAO_DESATUALIZADA"
   | "SEM_PAGINAS"
   | "CONTEUDO_INVALIDO"
   | "JUSTIFICATIVA_CURTA"
@@ -168,8 +167,9 @@ function exigirMaisNovaQueAPublicada(db: BancoDeDados, versao: LinhaVersao, epis
   if (episodio.versao_publicada === null) return;
   const publicada = lerVersao(db, episodio.versao_publicada);
   if (versao.numero <= publicada.numero) {
+    // ESTADO_INVALIDO (e não um código novo): o mapa de status da publicação é exaustivo sobre CodigoDoErro.
     throw new ErroDeDominio(
-      "VERSAO_DESATUALIZADA",
+      "ESTADO_INVALIDO",
       `Versão ${versao.numero} não é mais nova que a publicada (${publicada.numero}); crie uma revisão nova.`,
     );
   }

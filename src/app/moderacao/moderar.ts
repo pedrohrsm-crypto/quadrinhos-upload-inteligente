@@ -20,7 +20,6 @@ const STATUS_DO_ERRO: Partial<Record<CodigoDoErro, 400 | 404 | 409>> = {
   NAO_ENCONTRADO: 404,
   JUSTIFICATIVA_CURTA: 400,
   ESTADO_INVALIDO: 409,
-  VERSAO_DESATUALIZADA: 409,
   ESCRITA_SEM_EFEITO: 409,
 };
 
@@ -73,8 +72,6 @@ export function mensagemDoResultado(r: Extract<Resultado<unknown>, { ok: false }
     case "ESTADO_INVALIDO":
     case "ESCRITA_SEM_EFEITO":
       return "Esta versão não está mais na fila: outra decisão já foi registrada. Volte à fila e recarregue.";
-    case "VERSAO_DESATUALIZADA":
-      return "Esta revisão é mais antiga que a versão publicada e não pode ser aprovada.";
     case "NAO_ENCONTRADO":
       return "Versão não encontrada.";
     default:

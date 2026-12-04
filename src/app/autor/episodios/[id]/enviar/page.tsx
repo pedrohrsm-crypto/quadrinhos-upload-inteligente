@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { obterBanco } from "@/lib/db/conexao";
 import { obterEpisodio } from "@/lib/db/repositorio";
+import { MENSAGEM_DEMO, emModoDemo } from "@/lib/demo";
 import estilos from "../../../autor.module.css";
 import { FormularioEnvio } from "./formulario";
 
@@ -66,7 +67,7 @@ export default async function EnviarEpisodio({ params }: Props) {
         </section>
       ) : null}
 
-      <FormularioEnvio episodioId={episodio.id} revisao={revisao} bloqueado={Boolean(pendente)} />
+      <FormularioEnvio episodioId={episodio.id} revisao={revisao} bloqueado={Boolean(pendente)} avisoDemo={emModoDemo() ? MENSAGEM_DEMO : null} />
     </div>
   );
 }

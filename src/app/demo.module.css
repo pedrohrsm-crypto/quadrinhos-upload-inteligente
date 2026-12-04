@@ -1,0 +1,12 @@
+/* Faixa da demonstração somente leitura (issue #28): só aparece com DEMO_SOMENTE_LEITURA=1. */
+.faixa {
+  margin: 0;
+  padding: 0.5rem var(--espaco);
+  border-bottom: 0.125rem solid var(--cor-alerta);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.faixa strong { color: var(--cor-alerta); }

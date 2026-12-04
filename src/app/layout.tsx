@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { emModoDemo } from "@/lib/demo";
+import estilosDemo from "./demo.module.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +13,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <body>
+        {emModoDemo() ? (
+          <p className={estilosDemo.faixa} role="note">
+            <strong>Demonstração somente leitura</strong> — rode localmente para enviar episódios.
+          </p>
+        ) : null}
         <header className="topo">
           <Link href="/" className="marca">Quadrinhos · Portal do autor</Link>
           <nav aria-label="Principal" className="menu">

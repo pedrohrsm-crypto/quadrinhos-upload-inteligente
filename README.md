@@ -79,13 +79,13 @@ de arquivos adivinhar a leitura.
 
 ## Portões de qualidade
 
-Quatro comandos, rodados separados. Medidos em 04/12/2026, na árvore `963b811` mais esta frente:
+Quatro comandos, rodados separados. Medidos em 04/12/2026, na árvore `f58dbdf` mais esta frente:
 
 ```bash
 npm run lint        # exit 0 e saída vazia
 npm run typecheck   # exit 0, TypeScript estrito
-npm test            # 286 testes de unidade (Vitest), 22 arquivos
-npm run e2e         # 19 testes de ponta a ponta (Playwright), contra o build de produção com seed
+npm test            # 323 testes de unidade (Vitest), 24 arquivos
+npm run e2e         # 21 testes de ponta a ponta (Playwright), contra o build de produção com seed
 ```
 
 O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pull request.
@@ -155,11 +155,11 @@ portões em todo pull request. *Versão completa:* testes visuais por captura e 
 Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem
 placa gráfica):
 
-- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **79 ms**
+- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **73 ms**
   (mediana de 10 amostras).
-- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,8 s** do
+- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 s** do
   clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação.
-- **Suíte:** 286 testes de unidade e 19 de ponta a ponta, todos verdes.
+- **Suíte:** 323 testes de unidade e 21 de ponta a ponta, todos verdes.
 
 São medidas de uma máquina e de uma rodada, não uma promessa de desempenho; servem para dar ordem de grandeza.
 

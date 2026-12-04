@@ -48,10 +48,10 @@ export function retratar(pasta: string): Retrato {
  */
 export async function demoTemporaria(): Promise<{ pasta: string; limpar: () => void }> {
   const pasta = mkdtempSync(path.join(os.tmpdir(), "quadrinhos-demo-"));
-  await gerarDadosDaDemo(pasta);
   const anteriores = { modo: process.env.DEMO_SOMENTE_LEITURA, pasta: process.env.DEMO_DATA_DIR };
   fecharBanco();
   process.env.DEMO_SOMENTE_LEITURA = "1";
+  await gerarDadosDaDemo(pasta);
   process.env.DEMO_DATA_DIR = pasta;
   return {
     pasta,

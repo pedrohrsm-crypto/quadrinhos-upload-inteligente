@@ -1,0 +1,385 @@
+/**
+ * Capturas e GIF do README (`npx tsx scripts/capturas.ts`). Reproduzível do zero:
+ *
+ *  1. cria um `DATA_DIR` temporário, roda o seed e `npm run build`, sobe `npm start` numa porta própria;
+ *  2. tira os prints em `docs/imagens/` (1280 e 360 px; tema claro e escuro onde faz diferença);
+ *  3. grava um vídeo do fluxo inteiro (Playwright `recordVideo`) e o converte em `docs/imagens/fluxo.gif` com ffmpeg;
+ *  4. mede o corte em painéis e imprime os números (com data) para o README.
+ *
+ * Opções: `--sem-build` (reaproveita o `.next` já construído), `--sem-gif` (só os prints), `--porta=3200`.
+ * Precisa de `ffmpeg` no PATH para o GIF. Tudo que aparece nas imagens é fictício (seed e fixtures).
+ */
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { type Browser, type BrowserContext, type Page, chromium } from "@playwright/test";
+import sharp from "sharp";
+import { cortarPagina } from "../src/lib/paineis";
+import { gerarFixtures } from "./fixtures";
+
+const RAIZ = process.cwd();
+const IMAGENS = path.join(RAIZ, "docs", "imagens");
+const argumentos = process.argv.slice(2);
+const PORTA = Number(argumentos.find((a) => a.startsWith("--porta="))?.split("=")[1] ?? 3200);
+const BASE = `http://127.0.0.1:${PORTA}`;
+const LIMITE_DO_GIF = 5 * 1024 * 1024;
+const ROTULO_ENVIO = "Escolha as páginas, as camadas de balões e a capa";
+
+type Tema = "claro" | "escuro";
+interface Tela {
+  largura: number;
+  altura: number;
+}
+const DESKTOP: Tela = { largura: 1280, altura: 800 };
+const CELULAR: Tela = { largura: 360, altura: 740 };
+
+const pausa = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
+
+// ---------- servidor ----------
+
+function rodar(comando: string, args: string[], env: NodeJS.ProcessEnv): void {
+  execFileSync(comando, args, { cwd: RAIZ, env, stdio: ["ignore", "ignore", "inherit"] });
+}
+
+async function subirServidor(env: NodeJS.ProcessEnv): Promise<ChildProcess> {
+  // `detached`: o servidor vira líder de um grupo, e `pararServidor` encerra o grupo todo (o `npx` não repassa o sinal ao `next`).
+  const servidor = spawn("npx", ["next", "start", "-p", String(PORTA)], { cwd: RAIZ, env, stdio: "ignore", detached: true });
+  const limite = Date.now() + 60_000;
+  while (Date.now() < limite) {
+    try {
+      if ((await fetch(BASE)).ok) return servidor;
+    } catch {
+      // ainda subindo
+    }
+    await pausa(300);
+  }
+  pararServidor(servidor);
+  throw new Error(`O servidor não respondeu em ${BASE} em 60 s.`);
+}
+
+function pararServidor(servidor: ChildProcess): void {
+  if (servidor.pid === undefined) return;
+  try {
+    process.kill(-servidor.pid, "SIGTERM");
+  } catch {
+    // já tinha terminado
+  }
+}
+
+// ---------- ajudantes de página ----------
+
+async function contexto(browser: Browser, tela: Tela, tema: Tema, papel?: "autor" | "moderador"): Promise<BrowserContext> {
+  const ctx = await browser.newContext({
+    baseURL: BASE,
+    viewport: { width: tela.largura, height: tela.altura },
+    colorScheme: tema === "escuro" ? "dark" : "light",
+    deviceScaleFactor: 2,
+  });
+  if (papel) await ctx.addCookies([{ name: "papel", value: papel, url: BASE }]);
+  return ctx;
+}
+
+/** Espera as imagens que não são preguiçosas decodificarem, para o print não sair com quadro vazio. */
+async function aguardarImagens(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    Array.from(document.images)
+      .filter((i) => i.loading !== "lazy")
+      .every((i) => i.complete && i.naturalWidth > 0),
+  );
+}
+
+async function episodioPorTitulo(page: Page, titulo: string): Promise<number> {
+  await page.goto("/ler");
+  const link = page.getByRole("list", { name: "Episódios publicados" }).getByRole("link").filter({ hasText: titulo }).first();
+  return Number((await link.getAttribute("href"))?.split("/").pop());
+}
+
+async function idDoEpisodioNaoPublicado(page: Page, titulo: string): Promise<number> {
+  await page.goto("/autor");
+  const linha = page.getByRole("listitem").filter({ hasText: titulo }).first();
+  const href = (await linha.getByRole("link").getAttribute("href")) ?? "";
+  return Number(href.split("/")[3]);
+}
+
+// ---------- prints ----------
+
+interface Impressao {
+  nome: string;
+  tela: Tela;
+  tema: Tema;
+}
+
+async function gravar(page: Page, p: Impressao, opcoes: { paginaInteira?: boolean } = {}): Promise<string> {
+  const arquivo = path.join(IMAGENS, `${p.nome}.png`);
+  const bruto = await page.screenshot({ fullPage: opcoes.paginaInteira ?? false });
+  // Paleta reduzida: a imagem fica perceptivelmente igual e várias vezes menor no repositório.
+  await sharp(bruto).png({ palette: true, quality: 85, compressionLevel: 9 }).toFile(arquivo);
+  return `${p.nome}.png (${Math.round(statSync(arquivo).size / 1024)} KiB)`;
+}
+
+async function tirarPrints(browser: Browser, lotes: { valido: string[]; comBuraco: string[] }): Promise<string[]> {
+  const feitos: string[] = [];
+  const imprimir = async (ctx: BrowserContext, p: Impressao, preparar: (page: Page) => Promise<void>, paginaInteira = false) => {
+    const page = await ctx.newPage();
+    await preparar(page);
+    await aguardarImagens(page);
+    feitos.push(await gravar(page, p, { paginaInteira }));
+    await page.close();
+  };
+  const url = (caminho: string) => `${BASE}${caminho}`;
+
+  // Autor (papel padrão): lista, conferência com erro e sem erro.
+  for (const [tela, tema] of [[DESKTOP, "claro"], [DESKTOP, "escuro"], [CELULAR, "claro"]] as const) {
+    const ctx = await contexto(browser, tela, tema, "autor");
+    await imprimir(ctx, { nome: `autor-lista-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+      await page.goto(url("/autor"));
+      await page.getByRole("heading", { name: "Minhas obras" }).waitFor();
+    }, true);
+
+    const abrirEnvio = async (page: Page, arquivos: string[]) => {
+      await page.goto(url("/autor"));
+      const id = await idDoEpisodioNaoPublicado(page, "Maré de areia");
+      await page.goto(url(`/autor/episodios/${id}/enviar`));
+      await page.getByLabel(ROTULO_ENVIO).setInputFiles(arquivos);
+      await page.getByRole("heading", { name: "Pré-conferência" }).waitFor();
+    };
+    await imprimir(ctx, { nome: `conferencia-erro-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+      await abrirEnvio(page, lotes.comBuraco);
+      await page.getByText("Falta a página 3").waitFor();
+    }, true);
+    await imprimir(ctx, { nome: `conferencia-ok-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+      await abrirEnvio(page, lotes.valido);
+      await page.getByText("Pelo menos 6 painéis").waitFor();
+    }, true);
+    await ctx.close();
+  }
+
+  // Papel de demonstração.
+  {
+    const ctx = await contexto(browser, DESKTOP, "claro");
+    await imprimir(ctx, { nome: "papel-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
+      await page.goto(url("/papel"));
+      await page.getByRole("heading", { name: "Papel de demonstração" }).waitFor();
+    });
+    await ctx.close();
+  }
+
+  // Moderação: fila e decisão lado a lado.
+  for (const [tela, tema] of [[DESKTOP, "claro"], [DESKTOP, "escuro"], [CELULAR, "claro"]] as const) {
+    const ctx = await contexto(browser, tela, tema, "moderador");
+    if (tela === DESKTOP && tema === "claro") {
+      await imprimir(ctx, { nome: "moderacao-fila-1280-claro", tela, tema }, async (page) => {
+        await page.goto(url("/moderacao"));
+        await page.getByRole("heading", { name: "Fila de moderação" }).waitFor();
+      });
+    }
+    await imprimir(ctx, { nome: `moderacao-decisao-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+      await page.goto(url("/moderacao"));
+      await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
+      await page.getByRole("button", { name: "Aprovar e publicar" }).waitFor();
+      await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
+    });
+    await ctx.close();
+  }
+
+  // Leitor: lista, um idioma por tela, claro e escuro.
+  {
+    const ctx = await contexto(browser, DESKTOP, "claro");
+    await imprimir(ctx, { nome: "leitor-lista-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
+      await page.goto(url("/ler"));
+      await page.getByRole("heading", { name: "Leitor" }).waitFor();
+    });
+    const id = await episodioPorTitulo(await ctx.newPage(), "A primeira luz");
+    await imprimir(ctx, { nome: "leitor-PORT-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
+      await page.goto(url(`/ler/${id}?idioma=PORT`));
+    });
+    await ctx.close();
+
+    for (const [idioma, tema] of [["ENG", "escuro"], ["ZHO", "claro"]] as const) {
+      const celular = await contexto(browser, CELULAR, tema);
+      await imprimir(celular, { nome: `leitor-${idioma}-360-${tema}`, tela: CELULAR, tema }, async (page) => {
+        await page.goto(url(`/ler/${id}?idioma=${idioma}`));
+      });
+      await celular.close();
+    }
+  }
+  return feitos;
+}
+
+// ---------- vídeo do fluxo ----------
+
+const VIDEO: Tela = { largura: 960, altura: 600 };
+
+async function gravarFluxo(browser: Browser, lotes: { valido: string[]; comBuraco: string[] }, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number }> {
+  const ctx = await browser.newContext({
+    baseURL: BASE,
+    viewport: { width: VIDEO.largura, height: VIDEO.altura },
+    recordVideo: { dir: pastaDoVideo, size: { width: VIDEO.largura, height: VIDEO.altura } },
+  });
+  const page = await ctx.newPage();
+  const url = (caminho: string) => `${BASE}${caminho}`;
+  const escolherPapel = async (nome: "autor" | "moderador") => {
+    await page.goto(url("/papel"));
+    await pausa(700);
+    await page.getByRole("button", { name: new RegExp(`Entrar como ${nome}`) }).click();
+    // A ação do servidor grava o cookie e redireciona: só seguir depois de sair de /papel.
+    await page.waitForURL((u) => !u.pathname.startsWith("/papel"));
+  };
+
+  // 1. Autor: lista → episódio sem versão → lote com buraco → lote válido → publicar.
+  await escolherPapel("autor");
+  await page.goto(url("/autor"));
+  await pausa(1200);
+  await page.getByRole("listitem").filter({ hasText: "Maré de areia" }).getByRole("link", { name: "Enviar páginas" }).click();
+  await page.getByLabel(ROTULO_ENVIO).waitFor();
+  await pausa(800);
+  await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.comBuraco);
+  await page.getByText("Falta a página 3").waitFor();
+  await pausa(2200);
+  await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.valido);
+  await page.getByText("Pelo menos 6 painéis").waitFor();
+  await pausa(1600);
+  const publicar = page.getByRole("button", { name: "Publicar episódio" });
+  await publicar.scrollIntoViewIfNeeded();
+  await pausa(600);
+  const inicio = Date.now();
+  await publicar.click();
+  await page.getByRole("heading", { name: "Episódio publicado" }).waitFor({ timeout: 60_000 });
+  const publicacaoMs = Date.now() - inicio;
+  await pausa(1800);
+
+  // 2. Autor envia uma revisão do episódio já publicado.
+  await page.goto(url("/autor"));
+  await pausa(800);
+  await page.getByRole("listitem").filter({ hasText: "Maré de areia" }).getByRole("link", { name: "Enviar revisão" }).click();
+  await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.valido);
+  await page.getByLabel("Nota para o moderador (opcional)").fill("Cores novas na página 2.");
+  await pausa(900);
+  await page.getByRole("button", { name: "Enviar revisão para moderação" }).click();
+  await page.getByRole("heading", { name: "Revisão enviada para moderação" }).waitFor({ timeout: 60_000 });
+  await pausa(1800);
+
+  // 3. Moderador: fila → comparação lado a lado → aprovar.
+  await escolherPapel("moderador");
+  await page.goto(url("/moderacao"));
+  await pausa(1400);
+  await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
+  await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
+  await pausa(2200);
+  await page.getByRole("button", { name: "Aprovar e publicar" }).click();
+  await page.getByRole("status").filter({ hasText: "aprovada" }).waitFor();
+  await pausa(1800);
+
+  // 4. Leitor: lista → episódio → troca de idioma.
+  await page.goto(url("/ler"));
+  await pausa(1200);
+  await page.getByRole("link", { name: /A primeira luz/ }).click();
+  await page.getByRole("navigation", { name: "Idioma dos balões" }).waitFor();
+  await aguardarImagens(page);
+  await pausa(1800);
+  await page.getByRole("link", { name: "English" }).click();
+  await page.waitForURL(/idioma=ENG/);
+  await aguardarImagens(page);
+  await pausa(1500);
+  await page.getByRole("link", { name: "中文" }).click();
+  await page.waitForURL(/idioma=ZHO/);
+  await aguardarImagens(page);
+  await pausa(1800);
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(0, 380);
+    await pausa(500);
+  }
+  await pausa(1200);
+
+  const video = page.video();
+  await ctx.close(); // o vídeo só é finalizado ao fechar o contexto
+  if (!video) throw new Error("O Playwright não gravou o vídeo.");
+  return { arquivo: await video.path(), publicacaoMs };
+}
+
+/** Converte o vídeo em GIF com paleta própria; reduz taxa e cores até caber em ~5 MB. */
+function converterEmGif(video: string, destino: string): string {
+  const tentativas = [
+    { fps: 8, cores: 96, largura: 960 },
+    { fps: 7, cores: 64, largura: 900 },
+    { fps: 6, cores: 48, largura: 840 },
+    { fps: 5, cores: 32, largura: 800 },
+  ];
+  for (const t of tentativas) {
+    const filtro = `fps=${t.fps},scale=${t.largura}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${t.cores}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-vf", filtro, "-loop", "0", destino], { stdio: ["ignore", "ignore", "inherit"] });
+    const tamanho = statSync(destino).size;
+    if (tamanho <= LIMITE_DO_GIF) return `${path.relative(RAIZ, destino)} · ${(tamanho / 1024 / 1024).toFixed(2)} MiB · ${t.largura} px · ${t.fps} quadros/s · ${t.cores} cores`;
+  }
+  throw new Error("Nem a menor configuração coube em 5 MB; encurte o roteiro do vídeo.");
+}
+
+// ---------- medidas ----------
+
+/** Mediana do corte (sarjeta + extração de painéis e camadas) da página alta das fixtures: 800×2600 px → 3 painéis. */
+async function medirCorte(arquivoDaPaginaAlta: string): Promise<{ medianaMs: number; amostras: number; paineis: number }> {
+  const arte = await sharp(readFileSync(arquivoDaPaginaAlta)).png().toBuffer();
+  const camada = await sharp({ create: { width: 800, height: 2600, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+  const tempos: number[] = [];
+  let paineis = 0;
+  for (let i = 0; i < 11; i++) {
+    const t0 = performance.now();
+    const r = await cortarPagina({ arte, camadas: { PORT: camada, ENG: camada } });
+    tempos.push(performance.now() - t0);
+    paineis = r.paineis.length;
+  }
+  tempos.shift(); // descarta a primeira (aquecimento do sharp)
+  tempos.sort((a, b) => a - b);
+  return { medianaMs: tempos[Math.floor(tempos.length / 2)] as number, amostras: tempos.length, paineis };
+}
+
+// ---------- principal ----------
+
+async function principal(): Promise<void> {
+  const dados = mkdtempSync(path.join(tmpdir(), "quadrinhos-capturas-"));
+  const fixtures = await gerarFixtures(path.join(dados, "fixtures"));
+  const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: path.join(dados, "dados"), PORT: String(PORTA) };
+  let servidor: ChildProcess | undefined;
+  let browser: Browser | undefined;
+  try {
+    mkdirSync(IMAGENS, { recursive: true });
+    console.log(`Dados temporários: ${dados}`);
+    rodar("npm", ["run", "--silent", "seed"], env);
+    if (!argumentos.includes("--sem-build")) rodar("npm", ["run", "--silent", "build"], env);
+    servidor = await subirServidor(env);
+    browser = await chromium.launch();
+
+    const prints = await tirarPrints(browser, fixtures);
+    console.log(`Prints (${prints.length}):\n  ${prints.join("\n  ")}`);
+
+    let gif = "não gerado (--sem-gif)";
+    let publicacaoMs = Number.NaN;
+    if (!argumentos.includes("--sem-gif")) {
+      const pastaDoVideo = path.join(dados, "video");
+      const fluxo = await gravarFluxo(browser, fixtures, pastaDoVideo);
+      publicacaoMs = fluxo.publicacaoMs;
+      gif = converterEmGif(fluxo.arquivo, path.join(IMAGENS, "fluxo.gif"));
+    }
+    console.log(`GIF: ${gif}`);
+
+    // Medidas para o README (a data sai do relógio desta execução).
+    const corte = await medirCorte(fixtures.valido.find((f) => f.endsWith("003.webp")) as string);
+    console.log("Medidas:");
+    console.log(`  data: ${new Date().toISOString().slice(0, 10)}`);
+    console.log(`  corte da página alta (800×2600 px, 2 idiomas) → ${corte.paineis} painéis: mediana ${corte.medianaMs.toFixed(0)} ms em ${corte.amostras} amostras`);
+    if (!Number.isNaN(publicacaoMs)) console.log(`  publicação do lote válido pela interface (4 páginas, 6 painéis, 2 idiomas): ${(publicacaoMs / 1000).toFixed(1)} s`);
+  } finally {
+    await browser?.close();
+    if (servidor) pararServidor(servidor);
+    rmSync(dados, { recursive: true, force: true });
+  }
+}
+
+// Sem `import.meta`: só roda sozinho quando é o script chamado.
+if (/[\\/]capturas\.ts$/.test(process.argv[1] ?? "")) {
+  principal().catch((erro: unknown) => {
+    console.error("Capturas falharam:", erro);
+    process.exitCode = 1;
+  });
+}

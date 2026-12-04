@@ -7,7 +7,8 @@ import { MENSAGEM_DEMO } from "@/lib/demo";
 
 /**
  * Demonstração somente leitura (issue #28), no servidor do projeto "demo" do playwright.config.ts:
- * `npm run build:demo` gerou ./demo-data e o build; o servidor roda com DEMO_SOMENTE_LEITURA=1.
+ * `npm run build:demo` gerou ./demo-data e o build com DEMO_SOMENTE_LEITURA=1; o servidor roda SEM a variável
+ * (falha fechado pelo valor congelado no build, devolutiva do PR #29).
  * Todas as telas abrem com os dados do seed; nenhuma tentativa de escrita muda o banco ou os arquivos.
  */
 const PASTA = path.resolve("./demo-data");
@@ -51,6 +52,7 @@ let antes: ReturnType<typeof retrato>;
 test.beforeAll(() => {
   antes = retrato();
   expect(antes.linhas).toMatchObject({ obra: 2, episodio: 3, versao: 4, pagina: 20 });
+  expect(Object.keys(antes.arquivos)).toContain("MODO_DEMO");
 });
 
 test("início mostra a faixa de demonstração somente leitura", async ({ page }) => {

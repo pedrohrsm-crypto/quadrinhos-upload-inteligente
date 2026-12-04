@@ -32,9 +32,10 @@ export default defineConfig({
       env: { DATA_DIR: "./.e2e-data" },
     },
     {
-      // Demonstração somente leitura como na hospedagem: `build:demo` (dados em ./demo-data + build com a variável)
-      // numa pasta de build própria, e o servidor com DEMO_SOMENTE_LEITURA=1 e um DATA_DIR que não existe.
-      command: `npm run build:demo && npm run start -- -p ${PORTA_DEMO}`,
+      // Demonstração somente leitura: `build:demo` com DEMO_SOMENTE_LEITURA=1 numa pasta de build própria, e o servidor
+      // de propósito SEM a variável (o pior caso da hospedagem: falha fechado pelo valor congelado no build)
+      // e com um DATA_DIR que não existe.
+      command: `npm run build:demo && env -u DEMO_SOMENTE_LEITURA npm run start -- -p ${PORTA_DEMO}`,
       url: `http://127.0.0.1:${PORTA_DEMO}`,
       reuseExistingServer: !process.env.CI,
       timeout: 240_000,

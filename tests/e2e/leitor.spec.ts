@@ -75,7 +75,8 @@ test("episódio inexistente, não publicado ou id inválido dá 404", async ({ p
     const r = await page.goto(caminho);
     expect(r?.status(), caminho).toBe(404);
   }
-  const cru = await page.request.get("/ler/1?idioma=ENG&idioma=ZHO");
+  const id = await idFarois(page);
+  const cru = await page.request.get(`/ler/${id}?idioma=ENG&idioma=ZHO`);
   expect(cru.status()).toBe(200); // idioma repetido não derruba a página
 });
 
@@ -120,6 +121,7 @@ test.describe("rota /arquivos", () => {
     const r = await request.get("/arquivos/seed/farois-do-vale-seco/ep01/001.png");
     expect(r.status()).toBe(200);
     expect(r.headers()["content-type"]).toBe("image/png");
+    expect(r.headers()["cache-control"]).toBe("public, max-age=300");
     expect((await r.body()).subarray(1, 4).toString()).toBe("PNG");
   });
 

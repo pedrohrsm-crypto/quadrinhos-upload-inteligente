@@ -7,7 +7,15 @@
  * - Queda de rede (ou erro 5xx): espera, consulta o deslocamento com `HEAD` e segue dali.
  * - `sinal` (AbortSignal) interrompe na hora; o `id` fica guardado para retomar depois.
  */
-import { TAMANHO_MAXIMO_ARQUIVO, TAMANHO_PEDACO, extensaoAceita, idValido, type FormatoImagem } from "./limites";
+import {
+  TAMANHO_MAXIMO_ARQUIVO,
+  TAMANHO_PEDACO,
+  extensaoAceita,
+  idValido,
+  textoExtensoesAceitas,
+  textoMiB,
+  type FormatoImagem,
+} from "./limites";
 
 export interface ResultadoEnvio {
   uploadId: string;
@@ -42,8 +50,9 @@ export class ErroEnvio extends Error {
     readonly codigo: string,
     mensagem: string,
     readonly status?: number,
+    opcoesErro?: { cause?: unknown },
   ) {
-    super(mensagem);
+    super(mensagem, opcoesErro);
     this.name = "ErroEnvio";
   }
 }
@@ -107,10 +116,10 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
 
   // Pré-conferência barata no navegador; o servidor confere de novo (e pelo conteúdo).
   if (!extensaoAceita(arquivo.name)) {
-    throw new ErroEnvio("EXTENSAO_INVALIDA", `"${arquivo.name}": extensão não aceita; use .png, .jpg, .jpeg ou .webp.`);
+    throw new ErroEnvio("EXTENSAO_INVALIDA", `"${arquivo.name}": extensão não aceita; use ${textoExtensoesAceitas()}.`);
   }
   if (total > TAMANHO_MAXIMO_ARQUIVO) {
-    throw new ErroEnvio("ARQUIVO_GRANDE_DEMAIS", `"${arquivo.name}" passa do limite de 30 MiB por arquivo.`);
+    throw new ErroEnvio("ARQUIVO_GRANDE_DEMAIS", `"${arquivo.name}" passa do limite de ${textoMiB(TAMANHO_MAXIMO_ARQUIVO)} por arquivo.`);
   }
 
   const lerLocal = (): string | null => {
@@ -167,8 +176,11 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
     return Number(v);
   }
 
-  /** Repete `passo` nas falhas transitórias, com espera crescente; outras falhas sobem. */
-  async function comRetomada<T>(passo: () => Promise<T>): Promise<T> {
+  /**
+   * Único lugar da nova tentativa: repete `passo` nas falhas transitórias, com espera crescente, chamando
+   * `aoFalhar` antes de cada repetição; outras falhas sobem. Desiste com SEM_CONEXAO depois de `maxTentativas`.
+   */
+  async function comRetomada<T>(passo: () => Promise<T>, aoFalhar?: () => void): Promise<T> {
     for (let falhas = 0; ; ) {
       try {
         return await passo();
@@ -176,9 +188,12 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
         if (!(e instanceof FalhaTransitoria)) throw e;
         falhas++;
         if (falhas >= maxTentativas) {
-          throw new ErroEnvio("SEM_CONEXAO", "Não foi possível falar com o servidor; tente de novo mais tarde. O envio continua de onde parou.");
+          throw new ErroEnvio("SEM_CONEXAO", "Não foi possível falar com o servidor; tente de novo mais tarde. O envio continua de onde parou.", undefined, {
+            cause: e,
+          });
         }
         await esperar(esperas[Math.min(falhas - 1, esperas.length - 1)] ?? 1000, sinal);
+        aoFalhar?.();
       }
     }
   }
@@ -228,53 +243,46 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
   const uploadId = id;
   opcoes.aoProgredir?.({ enviados: offset, total });
 
-  // 2. Envia os pedaços a partir do offset; na falha, espera, consulta o offset e segue.
-  async function enviarPedacos(): Promise<ResultadoEnvio> {
-    let precisaConsultar = false;
-    for (let falhas = 0; ; ) {
-      if (sinal?.aborted) abortado(sinal);
-      try {
-        if (precisaConsultar) {
-          const atual = await consultarOffset(uploadId);
-          if (atual === null) throw new ErroEnvio("SESSAO_INEXISTENTE", "A sessão de upload expirou no servidor; escolha o arquivo de novo.", 404);
-          offset = atual;
-          precisaConsultar = false;
-          opcoes.aoProgredir?.({ enviados: offset, total });
-        }
-        if (offset >= total) return await buscarResultado(uploadId);
+  // 2. Envia os pedaços a partir do offset; na falha, espera, consulta o offset pelo HEAD e segue.
+  let precisaConsultar = false;
 
-        const pedaco = arquivo.slice(offset, Math.min(offset + TAMANHO_PEDACO, total));
-        const r = await pedir(`${base}/${uploadId}`, {
-          method: "PATCH",
-          headers: { "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" },
-          body: pedaco,
-        });
-        falhas = 0;
-        if (r.status === 409) {
-          offset = lerOffset(r);
-          opcoes.aoProgredir?.({ enviados: offset, total });
-          continue;
-        }
-        if (r.status === 204) {
-          offset = lerOffset(r);
-          opcoes.aoProgredir?.({ enviados: offset, total });
-          continue;
-        }
-        if (r.status === 200) {
-          const corpo = (await r.json()) as ResultadoEnvio;
-          opcoes.aoProgredir?.({ enviados: total, total });
-          return { ...corpo, uploadId };
-        }
-        throw await erroDaResposta(r);
-      } catch (e) {
-        if (!(e instanceof FalhaTransitoria)) throw e;
-        falhas++;
-        if (falhas >= maxTentativas) {
-          throw new ErroEnvio("SEM_CONEXAO", "Não foi possível falar com o servidor; tente de novo mais tarde. O envio continua de onde parou.");
-        }
-        await esperar(esperas[Math.min(falhas - 1, esperas.length - 1)] ?? 1000, sinal);
+  /** Um passo: (re)consulta o offset se preciso e envia um pedaço. Devolve o resultado no fim, ou `null` para seguir. */
+  async function passo(): Promise<ResultadoEnvio | null> {
+    if (sinal?.aborted) abortado(sinal);
+    if (precisaConsultar) {
+      const atual = await consultarOffset(uploadId);
+      if (atual === null) throw new ErroEnvio("SESSAO_INEXISTENTE", "A sessão de upload expirou no servidor; escolha o arquivo de novo.", 404);
+      offset = atual;
+      precisaConsultar = false;
+      opcoes.aoProgredir?.({ enviados: offset, total });
+    }
+    if (offset >= total) return buscarResultado(uploadId);
+
+    const pedaco = arquivo.slice(offset, Math.min(offset + TAMANHO_PEDACO, total));
+    const r = await pedir(`${base}/${uploadId}`, {
+      method: "PATCH",
+      headers: { "Upload-Offset": String(offset), "Content-Type": "application/offset+octet-stream" },
+      body: pedaco,
+    });
+    if (r.status === 204 || r.status === 409) {
+      offset = lerOffset(r);
+      opcoes.aoProgredir?.({ enviados: offset, total });
+      return null;
+    }
+    if (r.status === 200) {
+      const corpo = (await r.json()) as ResultadoEnvio;
+      opcoes.aoProgredir?.({ enviados: total, total });
+      return { ...corpo, uploadId };
+    }
+    throw await erroDaResposta(r);
+  }
+
+  async function enviarPedacos(): Promise<ResultadoEnvio> {
+    for (;;) {
+      const fim = await comRetomada(passo, () => {
         precisaConsultar = true;
-      }
+      });
+      if (fim) return fim;
     }
   }
 

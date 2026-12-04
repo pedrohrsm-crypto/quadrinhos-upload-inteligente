@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ErroEnvio, chaveLocal, enviarArquivo, type Progresso } from "@/lib/upload/cliente";
@@ -149,6 +149,27 @@ describe("cliente de upload retomável", () => {
     const gif = new File([new Uint8Array(10)], "001.gif");
     await expect(enviarArquivo(gif, { fetch: rede.fetch, armazenamentoLocal: null })).rejects.toMatchObject({ codigo: "EXTENSAO_INVALIDA" });
     expect(rede.chamadas).toEqual([]);
+  });
+
+  it("a sessão some do servidor durante a queda: ErroEnvio SESSAO_INEXISTENTE e o localStorage é limpo", async () => {
+    const dados = await pngRuido(1200, 1000);
+    const local = armazenamentoEmMemoria();
+    const rede = redeControlada();
+    let patches = 0;
+    let id = "";
+    rede.aoChamar((c) => {
+      if (c.metodo === "PATCH" && ++patches === 2) {
+        id = local.mapa.values().next().value as string;
+        // O servidor perdeu a sessão (ex.: limpeza) enquanto a rede estava fora.
+        rmSync(path.join(ambiente.raiz, "uploads", `${id}.json`));
+        rede.derrubar(1);
+      }
+    });
+    const erro = await enviarArquivo(arquivo(dados), { fetch: rede.fetch, armazenamentoLocal: local, esperas: [0] }).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ErroEnvio);
+    expect(erro).toMatchObject({ codigo: "SESSAO_INEXISTENTE", status: 404 });
+    expect(rede.chamadas.map((c) => c.metodo)).toEqual(["POST", "PATCH", "PATCH", "HEAD"]);
+    expect(local.mapa.size).toBe(0);
   });
 
   it("rede fora por tempo demais: desiste com SEM_CONEXAO e guarda o id para depois", async () => {

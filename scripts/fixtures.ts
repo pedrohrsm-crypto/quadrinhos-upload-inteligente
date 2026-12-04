@@ -5,7 +5,6 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 
 export const LARGURA_FIXTURE = 800;
@@ -125,7 +124,8 @@ export async function gerarFixtures(raiz: string = pastaDasFixtures()): Promise<
   return { valido, comBuraco };
 }
 
-const executadoDireto = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+// Sem `import.meta`: este arquivo também é carregado pelo Playwright (CommonJS). Só roda sozinho quando é o script chamado.
+const executadoDireto = /[\\/]fixtures\.ts$/.test(process.argv[1] ?? "");
 
 if (executadoDireto) {
   gerarFixtures()

@@ -1,3 +1,4 @@
+import { bloquearSeDemo } from "@/lib/demo";
 import { json, respostaDeErro } from "@/lib/upload/http";
 import { ErroUpload, criarServicoUploads } from "@/lib/upload/sessoes";
 
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 
 /** Cria uma sessão de upload: `{ nome, tamanho, tipo }` → `201 { id, offset: 0, tamanhoPedaco }`. */
 export async function POST(req: Request): Promise<Response> {
+  const demo = bloquearSeDemo();
+  if (demo) return demo;
   try {
     let pedido: unknown;
     try {

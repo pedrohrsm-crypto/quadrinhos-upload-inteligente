@@ -1,3 +1,4 @@
+import { bloquearSeDemo } from "@/lib/demo";
 import { respostaDeErroPublicacao } from "@/lib/publicacao/http";
 import { ErroPublicacao, publicarLote, type ArquivoEnviado } from "@/lib/publicacao";
 import { json } from "@/lib/upload/http";
@@ -34,6 +35,8 @@ function lerPedido(texto: string): { arquivos: ArquivoEnviado[]; nota: string | 
  * Primeira vez → `201 { estado: "publicada", ... }`; episódio já publicado → `201 { estado: "em_moderacao", ... }`.
  */
 export async function POST(req: Request, { params }: Contexto): Promise<Response> {
+  const demo = bloquearSeDemo();
+  if (demo) return demo;
   try {
     const { id } = await params;
     if (!/^[1-9]\d{0,9}$/.test(id)) throw new ErroPublicacao("PEDIDO_INVALIDO", "Episódio inválido.");

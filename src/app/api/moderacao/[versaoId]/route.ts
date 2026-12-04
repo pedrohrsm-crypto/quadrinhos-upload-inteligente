@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { obterBanco } from "@/lib/db/conexao";
+import { bloquearSeDemo } from "@/lib/demo";
 import { lerDecisao, lerVersaoId, moderar, negarSeNaoModera } from "@/app/moderacao/moderar";
 import { json, papelDaRequisicao } from "../papel";
 
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
  * Só JSON (um formulário de outro site não consegue mandar sem preflight). 403 sem o papel moderador.
  */
 export async function POST(req: NextRequest, contexto: { params: Promise<{ versaoId: string }> }): Promise<Response> {
+  // Demonstração somente leitura: nenhuma decisão é gravada, seja qual for o papel.
+  const demo = bloquearSeDemo();
+  if (demo) return demo;
   const papel = papelDaRequisicao(req);
   // Antes de ler id e corpo: quem não modera recebe 403 e não aprende nada sobre a versão.
   const negado = negarSeNaoModera(papel);

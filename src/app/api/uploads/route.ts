@@ -10,8 +10,8 @@ export async function POST(req: Request): Promise<Response> {
     let pedido: unknown;
     try {
       pedido = await req.json();
-    } catch {
-      throw new ErroUpload(400, "PEDIDO_INVALIDO", "Envie { nome, tamanho, tipo } em JSON.");
+    } catch (e) {
+      throw new ErroUpload(400, "PEDIDO_INVALIDO", "Envie { nome, tamanho, tipo } em JSON.", undefined, { cause: e });
     }
     const sessao = await criarServicoUploads().criar(pedido);
     return json({ id: sessao.id, offset: sessao.offset, tamanhoPedaco: sessao.tamanhoPedaco }, 201, {

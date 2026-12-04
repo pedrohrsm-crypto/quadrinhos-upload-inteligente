@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POST } from "@/app/api/uploads/route";
 import { TAMANHO_MAXIMO_ARQUIVO, TAMANHO_PEDACO } from "@/lib/upload/limites";
 import { criar, dataDirTemporario, get, head, jpegPequeno, patch, pngPequeno, pngRuido, pngSoCabecalho, sha256 } from "./apoio";
 
@@ -236,6 +237,12 @@ describe("upload retomável — segurança", () => {
     [null, 400],
   ])("criação recusa %j com %i", async (pedido, status) => {
     expect((await criar(pedido)).status).toBe(status);
+  });
+
+  it("corpo que não é JSON → 400 PEDIDO_INVALIDO", async () => {
+    const r = await POST(new Request("http://teste.local/api/uploads", { method: "POST", body: "{nome:" }));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ erro: "PEDIDO_INVALIDO" });
   });
 
   it("tipo vazio é aceito (o navegador nem sempre informa)", async () => {

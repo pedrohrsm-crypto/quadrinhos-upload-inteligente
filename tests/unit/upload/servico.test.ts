@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lerCorpoLimitado, respostaDeErro } from "@/lib/upload/http";
 import { TAMANHO_PEDACO } from "@/lib/upload/limites";
 import { ErroUpload, criarServicoUploads } from "@/lib/upload/sessoes";
-import { dataDirTemporario, pngPequeno, sha256 } from "./apoio";
+import { dataDirTemporario, pngPequeno, pngSoCabecalho, sha256 } from "./apoio";
 
 let ambiente: ReturnType<typeof dataDirTemporario>;
 beforeEach(() => {
@@ -76,6 +76,16 @@ describe("falhas na conferência do upload concluído", () => {
     const erro = (await servico.enviarPedaco(id, "0", falso).catch((e: unknown) => e)) as ErroUpload;
     expect(erro).toMatchObject({ status: 422, codigo: "NAO_E_IMAGEM" });
     expect(erro.cause).toBeInstanceOf(Error);
+  });
+
+  it("422 IMAGEM_GRANDE_DEMAIS guarda em `cause` o erro do limite de pixels do sharp", async () => {
+    const servico = criarServicoUploads({ raiz: ambiente.raiz });
+    const bomba = pngSoCabecalho(2000, 60_000);
+    const { id } = await servico.criar({ nome: "016.png", tamanho: bomba.length, tipo: "image/png" });
+    const erro = (await servico.enviarPedaco(id, "0", bomba).catch((e: unknown) => e)) as ErroUpload;
+    expect(erro).toMatchObject({ status: 422, codigo: "IMAGEM_GRANDE_DEMAIS" });
+    expect(erro.cause).toBeInstanceOf(Error);
+    expect((erro.cause as Error).message).toMatch(/pixel limit/i);
   });
 });
 

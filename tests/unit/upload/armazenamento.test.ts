@@ -32,6 +32,10 @@ describe("validarChave", () => {
     "seed\\..\\x.png",
     "C:/x.png",
     "uploads/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b.parte",
+    // Disco que não distingue maiúsculas (macOS, Windows): `UPLOADS/` é a mesma pasta reservada.
+    "UPLOADS/3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b.parte",
+    "Uploads/sessao.png",
+    "uPlOaDs/sessao.json",
     "seed/001.png/",
     "seed/001 copia.png",
     "seed/%2e%2e/x.png",

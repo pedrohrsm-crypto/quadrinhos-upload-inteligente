@@ -37,7 +37,7 @@ const TAMANHO_MAXIMO_CHAVE = 512;
 
 /**
  * Confere a chave antes de qualquer acesso a disco: relativa, só `[A-Za-z0-9._-]` por segmento, sem `.`/`..`,
- * sem segmento vazio, sem começar por ponto e fora da pasta reservada das sessões de upload.
+ * sem segmento vazio, sem começar por ponto e fora da pasta reservada das sessões de upload (em qualquer caixa).
  */
 export function validarChave(chave: string): string {
   if (typeof chave !== "string" || chave.length === 0 || chave.length > TAMANHO_MAXIMO_CHAVE) {
@@ -47,6 +47,7 @@ export function validarChave(chave: string): string {
   for (const s of segmentos) {
     if (!SEGMENTO.test(s)) throw new ChaveInvalida(chave);
   }
-  if (segmentos[0] === PASTA_RESERVADA_UPLOADS) throw new ChaveInvalida(chave);
+  // Sem diferenciar maiúsculas: em disco que não as distingue (macOS, Windows), `UPLOADS/` é a mesma pasta.
+  if (segmentos[0]?.toLowerCase() === PASTA_RESERVADA_UPLOADS) throw new ChaveInvalida(chave);
   return chave;
 }

@@ -22,19 +22,28 @@ export function carregamentoDoPainel(indice: number): "eager" | "lazy" {
   return indice < PAINEIS_IMEDIATOS ? "eager" : "lazy";
 }
 
-const TIPOS_DE_IMAGEM: Readonly<Record<string, string>> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-};
+/** `Map`, não objeto literal: `constructor`, `__proto__` e afins não podem virar "tipo de imagem". */
+const TIPOS_DE_IMAGEM: ReadonlyMap<string, string> = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["webp", "image/webp"],
+]);
 
 /** Tipo MIME pela extensão da chave; `null` se não for imagem servível. */
 export function tipoDaImagem(chave: string): string | null {
   const ponto = chave.lastIndexOf(".");
   if (ponto < 0) return null;
-  return TIPOS_DE_IMAGEM[chave.slice(ponto + 1).toLowerCase()] ?? null;
+  return TIPOS_DE_IMAGEM.get(chave.slice(ponto + 1).toLowerCase()) ?? null;
 }
+
+/** Atributo `lang` (BCP 47) de cada idioma. `Record<Idioma, …>`: idioma novo sem `lang` não compila. */
+export const LANG_DO_IDIOMA: Readonly<Record<Idioma, string>> = {
+  PORT: "pt",
+  ENG: "en",
+  ESP: "es",
+  ZHO: "zh",
+};
 
 /** Chave de armazenamento → URL da rota `/arquivos/...` (cada segmento codificado). */
 export function urlDoArquivo(chave: string): string {

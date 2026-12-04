@@ -8,10 +8,10 @@ const nextConfig: NextConfig = {
   env: { DEMO_SOMENTE_LEITURA_NO_BUILD: process.env.DEMO_SOMENTE_LEITURA ?? "" },
   // better-sqlite3 e sharp são nativos: ficam fora do bundle do servidor.
   serverExternalPackages: ["better-sqlite3", "sharp"],
-  // Dados da demonstração somente leitura (`npm run build:demo`, issue #28): banco e imagens do seed vão no pacote do servidor.
-  outputFileTracingIncludes: {
-    "/**": ["./demo-data/**/*"],
-  },
+  // Arquivos lidos do disco em tempo de execução, que o rastreamento do build precisa levar ao pacote do servidor:
+  // o schema (src/lib/db/conexao.ts) e os dados da demonstração somente leitura (`npm run build:demo`, issue #28:
+  // banco e imagens do seed).
+  outputFileTracingIncludes: { "/**/*": ["./src/lib/db/schema.sql", "./demo-data/**/*"] },
 };
 
 export default nextConfig;

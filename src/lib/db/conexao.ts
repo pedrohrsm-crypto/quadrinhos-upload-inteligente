@@ -7,7 +7,8 @@ export type BancoDeDados = Database.Database;
 
 /**
  * Caminho do schema. Lido a partir da raiz do projeto (o `cwd` de `next start`, do Vitest e do seed),
- * porque o bundle do servidor não leva arquivos `.sql` ao lado do módulo.
+ * porque o bundle do servidor não leva arquivos `.sql` ao lado do módulo. Em implantação, o arquivo entra no
+ * pacote por `outputFileTracingIncludes` em `next.config.ts`; mudou o caminho aqui, mude lá também.
  */
 export function caminhoDoSchema(): string {
   return path.join(process.cwd(), "src", "lib", "db", "schema.sql");

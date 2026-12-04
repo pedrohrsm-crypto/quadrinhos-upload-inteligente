@@ -17,6 +17,12 @@ export const ROTULO_IDIOMA: Record<Idioma, string> = {
 export const EXTENSOES_ACEITAS = ["png", "jpg", "jpeg", "webp"] as const;
 export const EXTENSAO_BALAO = "png";
 
+/** ".png, .jpg, .jpeg ou .webp", derivado de `EXTENSOES_ACEITAS`. Único lugar deste texto (convenção de nomes e upload). */
+export function textoExtensoesAceitas(): string {
+  const lista = EXTENSOES_ACEITAS.map((e) => `.${e}`);
+  return lista.length === 1 ? lista[0]! : `${lista.slice(0, -1).join(", ")} ou ${lista[lista.length - 1]}`;
+}
+
 export const LARGURA_MINIMA = 720;
 export const LARGURA_MAXIMA = 2000;
 export const ALTURA_MAXIMA_PAINEL = 1280;

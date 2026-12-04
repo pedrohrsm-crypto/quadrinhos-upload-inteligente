@@ -1,4 +1,4 @@
-import { EXTENSOES_ACEITAS, IDIOMAS, ehIdioma, type NomeInterpretado } from "./tipos";
+import { EXTENSOES_ACEITAS, IDIOMAS, ehIdioma, textoExtensoesAceitas, type NomeInterpretado } from "./tipos";
 
 /** Só o último componente do caminho: o nome do arquivo nunca vira caminho. */
 function basename(nome: string): string {
@@ -8,11 +8,6 @@ function basename(nome: string): string {
 
 /** Capa = `capa` ou `cover` como palavra inteira: separada por início/fim, `_`, `-`, `.` ou espaço. */
 const PALAVRA_CAPA = /(?:^|[_\-. ])(?:capa|cover)(?:$|[_\-. ])/;
-
-/** [".png", ".jpg", ".jpeg", ".webp"] → ".png, .jpg, .jpeg ou .webp". */
-function listaComOu(itens: string[]): string {
-  return itens.length < 2 ? itens.join("") : `${itens.slice(0, -1).join(", ")} ou ${itens[itens.length - 1]}`;
-}
 
 function invalido(extensao: string, codigo: "EXTENSAO_INVALIDA" | "NOME_ILEGIVEL", motivo: string): NomeInterpretado {
   return { tipo: "invalido", extensao, codigo, motivo };
@@ -27,7 +22,7 @@ export function interpretarNome(nome: string): NomeInterpretado {
 
   if (!(EXTENSOES_ACEITAS as readonly string[]).includes(extensao)) {
     const mostrada = extensao === "" ? "sem extensão" : `.${extensao}`;
-    return invalido(extensao, "EXTENSAO_INVALIDA", `Extensão não aceita (${mostrada}); use ${listaComOu(EXTENSOES_ACEITAS.map((e) => `.${e}`))}.`);
+    return invalido(extensao, "EXTENSAO_INVALIDA", `Extensão não aceita (${mostrada}); use ${textoExtensoesAceitas()}.`);
   }
 
   if (PALAVRA_CAPA.test(radical)) {

@@ -4,7 +4,7 @@
 > Abertura: [2026-S49](2026-S49.md) · Board: [`docs/BOARD.md`](../BOARD.md) · Demo: https://quadrinhos-upload-inteligente.vercel.app
 > As frentes da S50 foram puxadas ainda na S49 (fluxo contínuo; WIP 2); este fechamento cobre as duas milestones. Sem apresentação ao Pedro (D6).
 
-## 1. Decisões que esperam o senhor
+## 1. Decisões que esperam o Pedro
 Nenhuma. As decisões tomadas pelo PM dentro do brief estão registradas: capa por palavra inteira (`docs/DOMINIO.md`), demo pública somente leitura (#28, risco #19).
 
 ## 2. Em uma frase
@@ -15,7 +15,7 @@ MVP pronto em 04-Dez, 13 dias antes da data-alvo (17-Dez): fluxo completo de pon
 |---|---|---|
 | Frentes integradas | 11 (8 do escopo + costura-nucleo, endurecimento, demo-somente-leitura) | issues `frente` fechadas; PRs #13–#29 |
 | PRs integrados por merge commit | 13 (11 de frente + 2 de registro do PM) | `gh api pulls?state=closed` |
-| Ciclo de PR (abertura → merge), frentes, p50 / p85 | 10 min / ~4 h 11 min | mesmos dados; p85 puxado pelo #16 (limite de cota no meio) e pelo #27 (4 rodadas + reinício da sessão) |
+| Ciclo de PR (abertura → merge), 11 PRs de frente, p50 / p85 (posto mais próximo) | 15 min (14,7) / 4 h 11 min (251,5 min) | `created_at`/`merged_at` de #13, 14, 15, 16, 20, 21, 22, 24, 25, 27, 29; p85 puxado pelo #16 (limite de cota no meio) e pelo #27 (4 rodadas + reinício da sessão) |
 | Rodadas do pm-revisor | 16 (11 PRs) | comentários "DEVOLVIDO" + aprovações |
 | Taxa de devolução | 5 / 16 rodadas; 3 / 11 PRs (#16, #27 ×3, #29) | comentários de revisão |
 | Testes na `main` | 342 unitários (27 arquivos) + 27 e2e (21 + 6 do projeto demo) | `npx vitest run` em `01adac5`; CI |

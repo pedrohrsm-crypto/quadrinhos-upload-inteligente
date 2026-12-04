@@ -10,7 +10,7 @@
  * Precisa de `ffmpeg` no PATH para o GIF. Tudo que aparece nas imagens é fictício (seed e fixtures).
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, type BrowserContext, type Page, chromium } from "@playwright/test";
@@ -33,6 +33,13 @@ interface Tela {
 }
 const DESKTOP: Tela = { largura: 1280, altura: 800 };
 const CELULAR: Tela = { largura: 360, altura: 740 };
+
+/** Pastas de arquivos que a interface recebe: o lote válido, o lote com buraco e a revisão (página 2 recolorida). */
+interface Lotes {
+  valido: string[];
+  comBuraco: string[];
+  revisao: string[];
+}
 
 const pausa = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
 
@@ -74,6 +81,7 @@ function pararServidor(servidor: ChildProcess): void {
 async function contexto(browser: Browser, tela: Tela, tema: Tema, papel?: "autor" | "moderador"): Promise<BrowserContext> {
   const ctx = await browser.newContext({
     baseURL: BASE,
+    locale: "pt-BR", // o campo de arquivo do navegador sai em português nos prints
     viewport: { width: tela.largura, height: tela.altura },
     colorScheme: tema === "escuro" ? "dark" : "light",
     deviceScaleFactor: 2,
@@ -82,13 +90,19 @@ async function contexto(browser: Browser, tela: Tela, tema: Tema, papel?: "autor
   return ctx;
 }
 
-/** Espera as imagens que não são preguiçosas decodificarem, para o print não sair com quadro vazio. */
-async function aguardarImagens(page: Page): Promise<void> {
-  await page.waitForFunction(() =>
-    Array.from(document.images)
-      .filter((i) => i.loading !== "lazy")
-      .every((i) => i.complete && i.naturalWidth > 0),
-  );
+/**
+ * Espera as imagens que estão na viewport decodificarem (as preguiçosas, `loading="lazy"`, só carregam ao
+ * entrar nela), para o print não sair com quadro ou balão faltando. `minimo`: quantas imagens precisam
+ * estar na viewport antes de valer o "todas carregadas" (evita passar por uma tela ainda sem imagem).
+ */
+async function aguardarImagens(page: Page, minimo = 0): Promise<void> {
+  await page.waitForFunction((n) => {
+    const naViewport = Array.from(document.images).filter((i) => {
+      const r = i.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+    });
+    return naViewport.length >= n && naViewport.every((i) => i.complete && i.naturalWidth > 0);
+  }, minimo);
 }
 
 async function episodioPorTitulo(page: Page, titulo: string): Promise<number> {
@@ -120,7 +134,7 @@ async function gravar(page: Page, p: Impressao, opcoes: { paginaInteira?: boolea
   return `${p.nome}.png (${Math.round(statSync(arquivo).size / 1024)} KiB)`;
 }
 
-async function tirarPrints(browser: Browser, lotes: { valido: string[]; comBuraco: string[] }): Promise<string[]> {
+async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
   const feitos: string[] = [];
   const imprimir = async (ctx: BrowserContext, p: Impressao, preparar: (page: Page) => Promise<void>, paginaInteira = false) => {
     const page = await ctx.newPage();
@@ -181,6 +195,7 @@ async function tirarPrints(browser: Browser, lotes: { valido: string[]; comBurac
       await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
       await page.getByRole("button", { name: "Aprovar e publicar" }).waitFor();
       await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
+      await aguardarImagens(page, 2); // arte e balões da primeira página, já visíveis
     });
     await ctx.close();
   }
@@ -191,6 +206,7 @@ async function tirarPrints(browser: Browser, lotes: { valido: string[]; comBurac
     await imprimir(ctx, { nome: "leitor-lista-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
       await page.goto(url("/ler"));
       await page.getByRole("heading", { name: "Leitor" }).waitFor();
+      await aguardarImagens(page, 2); // as duas capas do seed (o terceiro episódio só nasce no vídeo)
     });
     const id = await episodioPorTitulo(await ctx.newPage(), "A primeira luz");
     await imprimir(ctx, { nome: "leitor-PORT-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
@@ -213,9 +229,10 @@ async function tirarPrints(browser: Browser, lotes: { valido: string[]; comBurac
 
 const VIDEO: Tela = { largura: 960, altura: 600 };
 
-async function gravarFluxo(browser: Browser, lotes: { valido: string[]; comBuraco: string[] }, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number }> {
+async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number }> {
   const ctx = await browser.newContext({
     baseURL: BASE,
+    locale: "pt-BR",
     viewport: { width: VIDEO.largura, height: VIDEO.altura },
     recordVideo: { dir: pastaDoVideo, size: { width: VIDEO.largura, height: VIDEO.altura } },
   });
@@ -255,44 +272,54 @@ async function gravarFluxo(browser: Browser, lotes: { valido: string[]; comBurac
   await page.goto(url("/autor"));
   await pausa(800);
   await page.getByRole("listitem").filter({ hasText: "Maré de areia" }).getByRole("link", { name: "Enviar revisão" }).click();
-  await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.valido);
+  await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.revisao);
   await page.getByLabel("Nota para o moderador (opcional)").fill("Cores novas na página 2.");
   await pausa(900);
   await page.getByRole("button", { name: "Enviar revisão para moderação" }).click();
   await page.getByRole("heading", { name: "Revisão enviada para moderação" }).waitFor({ timeout: 60_000 });
   await pausa(1800);
 
-  // 3. Moderador: fila → comparação lado a lado → aprovar.
+  // 3. Moderador: fila → a revisão que o autor acabou de enviar → comparação lado a lado → aprovar.
   await escolherPapel("moderador");
   await page.goto(url("/moderacao"));
   await pausa(1400);
-  await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
+  await page.getByRole("listitem").filter({ hasText: "Episódio 2: Maré de areia" }).getByRole("link", { name: /Revisar versão/ }).click();
   await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
+  await aguardarImagens(page, 2);
   await pausa(2200);
   await page.getByRole("button", { name: "Aprovar e publicar" }).click();
-  await page.getByRole("status").filter({ hasText: "aprovada" }).waitFor();
+  await page.getByRole("status").filter({ hasText: /Episódio 2 aprovada/ }).waitFor();
   await pausa(1800);
 
-  // 4. Leitor: lista → episódio → troca de idioma.
+  // 4. Leitor: o episódio que o autor acabou de publicar (versão aprovada) e, depois, o de demonstração com
+  //    balões de texto em quatro idiomas (os balões dos fixtures são elipses vazias), trocando de idioma.
   await page.goto(url("/ler"));
+  await aguardarImagens(page, 3); // as três capas
   await pausa(1200);
+  await page.getByRole("link", { name: /Maré de areia/ }).click();
+  await page.getByRole("navigation", { name: "Idioma dos balões" }).waitFor();
+  await aguardarImagens(page, 2);
+  await pausa(1800);
+  await page.goto(url("/ler"));
+  await aguardarImagens(page, 3);
   await page.getByRole("link", { name: /A primeira luz/ }).click();
   await page.getByRole("navigation", { name: "Idioma dos balões" }).waitFor();
-  await aguardarImagens(page);
-  await pausa(1800);
+  await aguardarImagens(page, 2);
+  await pausa(1600);
   await page.getByRole("link", { name: "English" }).click();
   await page.waitForURL(/idioma=ENG/);
-  await aguardarImagens(page);
+  await aguardarImagens(page, 2);
   await pausa(1500);
   await page.getByRole("link", { name: "中文" }).click();
   await page.waitForURL(/idioma=ZHO/);
-  await aguardarImagens(page);
-  await pausa(1800);
-  for (let i = 0; i < 4; i++) {
+  await aguardarImagens(page, 2);
+  await pausa(1500);
+  for (let i = 0; i < 3; i++) {
     await page.mouse.wheel(0, 380);
-    await pausa(500);
+    await aguardarImagens(page, 1);
+    await pausa(600);
   }
-  await pausa(1200);
+  await pausa(1000);
 
   const video = page.video();
   await ctx.close(); // o vídeo só é finalizado ao fechar o contexto
@@ -336,11 +363,32 @@ async function medirCorte(arquivoDaPaginaAlta: string): Promise<{ medianaMs: num
   return { medianaMs: tempos[Math.floor(tempos.length / 2)] as number, amostras: tempos.length, paineis };
 }
 
+// ---------- lotes de arquivos ----------
+
+/** Fixtures dos testes mais a revisão: o lote válido com a arte da página 2 recolorida (o moderador vê a diferença). */
+async function montarLotes(raiz: string): Promise<Lotes> {
+  const { valido, comBuraco } = await gerarFixtures(raiz);
+  const pasta = path.join(raiz, "lote-revisao");
+  mkdirSync(pasta, { recursive: true });
+  const revisao: string[] = [];
+  for (const arquivo of readdirSync(path.dirname(valido[0] as string))) {
+    const origem = path.join(path.dirname(valido[0] as string), arquivo);
+    const destino = path.join(pasta, arquivo);
+    if (arquivo === "002.jpg") {
+      await sharp(origem).modulate({ hue: 140, saturation: 1.3 }).jpeg({ quality: 85 }).toFile(destino);
+    } else {
+      copyFileSync(origem, destino);
+    }
+    revisao.push(destino);
+  }
+  return { valido, comBuraco, revisao };
+}
+
 // ---------- principal ----------
 
 async function principal(): Promise<void> {
   const dados = mkdtempSync(path.join(tmpdir(), "quadrinhos-capturas-"));
-  const fixtures = await gerarFixtures(path.join(dados, "fixtures"));
+  const fixtures = await montarLotes(path.join(dados, "fixtures"));
   const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: path.join(dados, "dados"), PORT: String(PORTA) };
   let servidor: ChildProcess | undefined;
   let browser: Browser | undefined;
@@ -350,7 +398,9 @@ async function principal(): Promise<void> {
     rodar("npm", ["run", "--silent", "seed"], env);
     if (!argumentos.includes("--sem-build")) rodar("npm", ["run", "--silent", "build"], env);
     servidor = await subirServidor(env);
-    browser = await chromium.launch();
+    // Chromium completo em modo headless novo, com `--lang`: o headless-shell padrão não traduz a interface nativa
+    // (o botão do campo de arquivo sairia "Choose Files" nos prints, mesmo com `locale: "pt-BR"` no contexto).
+    browser = await chromium.launch({ headless: false, args: ["--headless=new", "--lang=pt-BR"], env: { ...process.env, LANGUAGE: "pt_BR" } });
 
     const prints = await tirarPrints(browser, fixtures);
     console.log(`Prints (${prints.length}):\n  ${prints.join("\n  ")}`);

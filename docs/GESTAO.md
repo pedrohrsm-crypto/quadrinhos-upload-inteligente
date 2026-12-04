@@ -48,9 +48,9 @@ A coluna "Validação com cliente" não se aplica: o produto é de portfólio, s
 ## 5. Marcos e go/no-go
 | Marco | Data-alvo | Critério de go/no-go |
 |---|---|---|
-| M1 · Núcleo (nomes, banco, corte, upload) | 2026-12-08 | F1 a F4 integradas, CI verde |
-| M2 · Fluxo de ponta a ponta | 2026-12-13 | F5 a F7 integradas; e2e do fluxo verde |
-| M3 · MVP pronto (D7) | 2026-12-17 | README com prints e GIF, "Decisões técnicas", "O que ficaria para a versão completa"; CI verde |
+| M1 · Núcleo (nomes, banco, corte, upload) | 2026-12-08 → **real 2026-12-04** | F1 a F4 integradas, CI verde ✓ |
+| M2 · Fluxo de ponta a ponta | 2026-12-13 → **real 2026-12-04** | F5 a F7 integradas; e2e do fluxo verde ✓ |
+| M3 · MVP pronto (D7) | 2026-12-17 → **real 2026-12-04** | README com prints e GIF, "Decisões técnicas", "O que ficaria para a versão completa"; CI verde ✓; demo somente leitura no ar |
 
 ## 6. Orçamento mensal
 | Item | Previsto | Realizado | Limite ou cota | Alerta |

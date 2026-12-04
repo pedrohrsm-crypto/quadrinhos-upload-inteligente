@@ -55,7 +55,7 @@ Há ainda a lista de obras em 360 px e no tema escuro, e a pré-conferência nos
 
 ## Como rodar
 
-Demonstração online: <!-- LINK-DA-DEMO: o PM põe aqui a URL do deploy --> (somente leitura: mostra todas as telas com os dados do seed; para enviar episódios, rode localmente).
+Demonstração online: **[quadrinhos-upload-inteligente.vercel.app](https://quadrinhos-upload-inteligente.vercel.app)** (somente leitura: mostra todas as telas com os dados do seed; para enviar episódios, rode localmente).
 
 Precisa de Node 22 ou superior.
 

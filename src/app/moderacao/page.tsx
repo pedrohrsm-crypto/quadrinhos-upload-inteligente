@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { obterBanco } from "@/lib/db/conexao";
+import { listarObras, obterVersao } from "@/lib/db/repositorio";
+import { papelAtual } from "@/app/papel/servidor";
+import { AcessoRestrito } from "./componentes/acesso-restrito";
+import { compararVersoes, resumoDasMudancas } from "./comparar";
+import { filaParaPapel, lerVersaoId } from "./moderar";
+import estilos from "./moderacao.module.css";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Moderação · Quadrinhos" };
+
+interface Props {
+  searchParams: Promise<{ decidida?: string | string[]; acao?: string | string[] }>;
+}
+
+function primeiro(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+const dataCurta = (iso: string) =>
+  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(iso));
+
+/** Aviso depois da decisão: lido do banco (não do texto da URL), então não dá para forjar o conteúdo. */
+function avisoDaDecisao(decidida: string | undefined): string | null {
+  const id = lerVersaoId(decidida);
+  if (id === null) return null;
+  const v = obterVersao(obterBanco(), id);
+  if (!v) return null;
+  const alvo = `Versão ${v.versao.numero} de ${v.obra.titulo} · Episódio ${v.episodio.numero}`;
+  if (v.versao.estado === "aprovada") return `${alvo} aprovada: o leitor já mostra esta versão.`;
+  if (v.versao.estado === "recusada") return `${alvo} recusada. O autor vê a justificativa.`;
+  return null;
+}
+
+export default async function Moderacao({ searchParams }: Props) {
+  const db = obterBanco();
+  const fila = filaParaPapel(db, await papelAtual());
+  if (!fila.ok) {
+    const episodios = listarObras(db).flatMap((o) => o.episodios.map((e) => ({ ...e, obraTitulo: o.titulo })));
+    return (
+      <div className={estilos.pagina}>
+        <AcessoRestrito voltar="/moderacao" />
+        <section aria-labelledby="titulo-acompanhar">
+          <h2 id="titulo-acompanhar">Acompanhar o estado das revisões</h2>
+          <ul className={estilos.simples}>
+            {episodios.map((e) => (
+              <li key={e.id}>
+                <Link href={`/moderacao/estado/${e.id}`}>
+                  {e.obraTitulo} · Episódio {e.numero}: {e.titulo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    );
+  }
+
+  const { decidida } = await searchParams;
+  const aviso = avisoDaDecisao(primeiro(decidida));
+  const itens = fila.valor.map((item) => {
+    const revisao = obterVersao(db, item.versaoId);
+    const publicada = item.versaoPublicadaId === null ? null : obterVersao(db, item.versaoPublicadaId);
+    return { item, publicada, resumo: revisao ? resumoDasMudancas(compararVersoes(publicada, revisao)) : "" };
+  });
+
+  return (
+    <section aria-labelledby="titulo-fila" className={estilos.pagina}>
+      <h1 id="titulo-fila">Fila de moderação</h1>
+      {aviso ? (
+        <p role="status" className={estilos.aviso}>
+          {aviso}
+        </p>
+      ) : null}
+      {itens.length === 0 ? (
+        <p>Nenhuma revisão aguardando decisão.</p>
+      ) : (
+        <ol className={estilos.fila} aria-label="Revisões pendentes">
+          {itens.map(({ item, publicada, resumo }) => (
+            <li key={item.versaoId} className={estilos.cartao} data-versao={item.versaoId}>
+              <h2 className={estilos.tituloDoCartao}>
+                {item.obraTitulo} · Episódio {item.episodioNumero}: {item.episodioTitulo}
+              </h2>
+              <p>
+                Versão {item.versaoNumero} · {item.totalDePaginas} {item.totalDePaginas === 1 ? "página" : "páginas"} ·
+                enviada em <time dateTime={item.criadaEm}>{dataCurta(item.criadaEm)} (UTC)</time>
+                {publicada ? ` · publicada hoje: versão ${publicada.versao.numero}` : null}
+              </p>
+              <p className={estilos.resumo}>{resumo}</p>
+              {item.notaDoAutor ? <p className={estilos.nota}>Nota do autor: {item.notaDoAutor}</p> : null}
+              <Link href={`/moderacao/${item.versaoId}`} className={estilos.acao}>
+                Revisar versão {item.versaoNumero} de {item.obraTitulo}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

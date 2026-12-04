@@ -1,6 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroEnvio, chaveLocal, enviarArquivo, type Progresso } from "@/lib/upload/cliente";
 import { TAMANHO_PEDACO } from "@/lib/upload/limites";
 import { dataDirTemporario, fetchDasRotas, pngPequeno, pngRuido, sha256 } from "./apoio";
@@ -183,5 +183,42 @@ describe("cliente de upload retomável", () => {
       enviarArquivo(arquivo(dados), { fetch: rede.fetch, armazenamentoLocal: local, esperas: [0], tentativas: 3 }),
     ).rejects.toMatchObject({ codigo: "SEM_CONEXAO" });
     expect(local.mapa.size).toBe(1);
+  });
+
+  it("recusa 4xx com corpo que não é JSON: mensagem genérica e o erro de leitura do corpo fica em `cause`", async () => {
+    const html: typeof fetch = async () => new Response("<html>proibido</html>", { status: 403, headers: { "Content-Type": "text/html" } });
+    const erro = (await enviarArquivo(arquivo(await pngPequeno()), { fetch: html, armazenamentoLocal: null }).catch((e: unknown) => e)) as ErroEnvio;
+    expect(erro).toBeInstanceOf(ErroEnvio);
+    expect(erro).toMatchObject({ codigo: "HTTP_403", status: 403, message: "O servidor recusou o envio (HTTP 403)." });
+    expect(erro.cause).toBeInstanceOf(SyntaxError);
+  });
+
+  it("localStorage que falha em tudo: o envio conclui e cada falha é registrada com o erro (nada descartado)", async () => {
+    const falha = new DOMException("armazenamento bloqueado", "SecurityError");
+    const quebrado = {
+      getItem: () => {
+        throw falha;
+      },
+      setItem: () => {
+        throw falha;
+      },
+      removeItem: () => {
+        throw falha;
+      },
+    };
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = await enviarArquivo(arquivo(await pngPequeno()), { fetch: fetchDasRotas, armazenamentoLocal: quebrado });
+      expect(r.chave).toMatch(/^envios\//);
+      const chamadas = aviso.mock.calls.filter(([texto]) => String(texto).startsWith("[upload]"));
+      expect(chamadas.map(([texto]) => texto)).toEqual([
+        expect.stringContaining("ler"),
+        expect.stringContaining("gravar"),
+        expect.stringContaining("apagar"),
+      ]);
+      for (const [, erro] of chamadas) expect(erro).toBe(falha);
+    } finally {
+      aviso.mockRestore();
+    }
   });
 });

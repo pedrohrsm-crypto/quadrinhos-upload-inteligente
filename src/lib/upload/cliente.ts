@@ -66,7 +66,8 @@ export function chaveLocal(arquivo: Pick<File, "name" | "size" | "lastModified">
 function armazenamentoPadrao(): OpcoesEnvio["armazenamentoLocal"] {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
+  } catch (e) {
+    console.warn("[upload] localStorage inacessível: o envio segue, mas não retoma depois de recarregar", e);
     return null;
   }
 }
@@ -125,22 +126,23 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
   const lerLocal = (): string | null => {
     try {
       return local?.getItem(chave) ?? null;
-    } catch {
+    } catch (e) {
+      console.warn("[upload] localStorage: não foi possível ler o envio guardado; o envio começa do zero", e);
       return null;
     }
   };
   const gravarLocal = (id: string) => {
     try {
       local?.setItem(chave, id);
-    } catch {
-      /* sem localStorage: o envio segue, só não retoma depois de recarregar */
+    } catch (e) {
+      console.warn("[upload] localStorage: não foi possível gravar o id do envio; ele segue, mas não retoma depois de recarregar", e);
     }
   };
   const esquecerLocal = () => {
     try {
       local?.removeItem(chave);
-    } catch {
-      /* idem */
+    } catch (e) {
+      console.warn("[upload] localStorage: não foi possível apagar o id do envio concluído", e);
     }
   };
 
@@ -164,8 +166,9 @@ export async function enviarArquivo(arquivo: File, opcoes: OpcoesEnvio = {}): Pr
       const corpo = (await r.json()) as { erro?: string; mensagem?: string };
       if (corpo.erro) codigo = corpo.erro;
       if (corpo.mensagem) mensagem = corpo.mensagem;
-    } catch {
-      /* corpo vazio ou não JSON: fica a mensagem genérica */
+    } catch (e) {
+      // Corpo vazio ou não JSON: fica a mensagem genérica, e o erro de leitura vai junto como causa.
+      return new ErroEnvio(codigo, mensagem, r.status, { cause: e });
     }
     return new ErroEnvio(codigo, mensagem, r.status);
   }

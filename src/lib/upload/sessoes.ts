@@ -22,6 +22,8 @@ import {
   TIPOS_ACEITOS,
   extensaoAceita,
   idValido,
+  textoExtensoesAceitas,
+  textoMiB,
   type Extensao,
   type FormatoImagem,
 } from "./limites";
@@ -64,6 +66,7 @@ export type CodigoErroUpload =
   | "OFFSET_INVALIDO"
   | "OFFSET_DIVERGENTE"
   | "NAO_E_IMAGEM"
+  | "IMAGEM_GRANDE_DEMAIS"
   | "FORMATO_DIVERGENTE";
 
 export class ErroUpload extends Error {
@@ -73,8 +76,9 @@ export class ErroUpload extends Error {
     mensagem: string,
     /** Deslocamento certo, nas respostas 409. */
     readonly offset?: number,
+    opcoesErro?: { cause?: unknown },
   ) {
-    super(mensagem);
+    super(mensagem, opcoesErro);
     this.name = "ErroUpload";
   }
 }
@@ -82,8 +86,6 @@ export class ErroUpload extends Error {
 function codigoErro(e: unknown): string | undefined {
   return typeof e === "object" && e !== null && "code" in e ? String((e as { code: unknown }).code) : undefined;
 }
-
-const MIB_TEXTO = (bytes: number) => `${(bytes / (1024 * 1024)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MiB`;
 
 /** Fila por sessão: os PATCH de um mesmo `id` rodam um de cada vez (conferir offset + gravar é uma operação só). */
 const filas = new Map<string, Promise<unknown>>();
@@ -107,6 +109,8 @@ export interface OpcoesServico {
   raiz?: string;
   /** Adaptador que recebe o arquivo concluído (padrão: local na mesma raiz). */
   armazenamento?: Armazenamento;
+  /** Leitura do arquivo concluído antes da conferência (padrão: `readFile`); injetável para testar falha de E/S. */
+  lerArquivo?: (caminho: string) => Promise<Buffer>;
 }
 
 export interface ServicoUploads {
@@ -119,6 +123,7 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
   const raiz = path.resolve(opcoes.raiz ?? storageDir());
   const armazenamento = opcoes.armazenamento ?? criarArmazenamentoLocal(raiz);
   const pasta = path.join(raiz, PASTA_RESERVADA_UPLOADS);
+  const lerArquivo = opcoes.lerArquivo ?? ((caminho: string) => readFile(caminho));
 
   /** Só depois de `idValido`: o id vira nome de arquivo. */
   function arquivos(id: string) {
@@ -166,22 +171,45 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
     return dados.resultado ? { ...base, resultado: dados.resultado } : base;
   }
 
-  /** Confere o conteúdo com `sharp` e move para o armazenamento. Arquivo recusado: a sessão é descartada. */
+  /**
+   * Confere o conteúdo com `sharp` e move para o armazenamento. Conteúdo recusado (422): a sessão é descartada.
+   * Falha de E/S: sobe como erro (500) e a sessão fica, para a próxima consulta tentar de novo.
+   */
   async function finalizar(dados: MetadadosSessao): Promise<MetadadosSessao> {
     const { parte } = arquivos(dados.id);
+    // E/S separada da conferência: daqui para baixo, qualquer erro do `sharp` é sobre o conteúdo, já em memória.
+    let bytes: Buffer;
+    try {
+      bytes = await lerArquivo(parte);
+    } catch (e) {
+      throw new Error(`Falha ao ler o upload concluído ${dados.id}.`, { cause: e });
+    }
+
+    const naoEImagem = (e: unknown) =>
+      new ErroUpload(422, "NAO_E_IMAGEM", `"${dados.nome}" não é uma imagem válida (o conteúdo foi conferido, não só o nome).`, undefined, { cause: e });
+    const grandeDemais = (e: unknown) =>
+      new ErroUpload(
+        422,
+        "IMAGEM_GRANDE_DEMAIS",
+        `"${dados.nome}" tem pixels demais para conferir (limite de ${PIXELS_MAXIMOS.toLocaleString("pt-BR")} px).`,
+        undefined,
+        { cause: e },
+      );
+
     let formato: string | undefined;
     let largura: number | undefined;
     let altura: number | undefined;
     try {
-      const info = await sharp(parte, { limitInputPixels: PIXELS_MAXIMOS }).metadata();
+      // Só o cabeçalho; o `sharp` recusa aqui, antes de decodificar, a imagem acima de PIXELS_MAXIMOS (bomba de pixels).
+      const info = await sharp(bytes, { limitInputPixels: PIXELS_MAXIMOS }).metadata();
       formato = info.format;
       largura = info.width;
       altura = info.height;
       // Decodifica a imagem inteira: um cabeçalho válido com corpo truncado ou corrompido também é recusado.
-      await sharp(parte, { limitInputPixels: PIXELS_MAXIMOS, failOn: "error" }).stats();
-    } catch {
+      await sharp(bytes, { failOn: "error" }).stats();
+    } catch (e) {
       await descartar(dados.id);
-      throw new ErroUpload(422, "NAO_E_IMAGEM", `"${dados.nome}" não é uma imagem válida (o conteúdo foi conferido, não só o nome).`);
+      throw e instanceof Error && /pixel limit/i.test(e.message) ? grandeDemais(e) : naoEImagem(e);
     }
 
     const esperado = FORMATO_POR_EXTENSAO[dados.extensao];
@@ -212,7 +240,7 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
       }
       const extensao = extensaoAceita(nome);
       if (!extensao) {
-        throw new ErroUpload(415, "EXTENSAO_INVALIDA", `"${nome}": extensão não aceita; use .png, .jpg, .jpeg ou .webp.`);
+        throw new ErroUpload(415, "EXTENSAO_INVALIDA", `"${nome}": extensão não aceita; use ${textoExtensoesAceitas()}.`);
       }
       if (typeof tamanho !== "number" || !Number.isSafeInteger(tamanho) || tamanho <= 0) {
         throw new ErroUpload(400, "PEDIDO_INVALIDO", "O tamanho precisa ser um número inteiro de bytes maior que zero.");
@@ -221,7 +249,7 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
         throw new ErroUpload(
           413,
           "ARQUIVO_GRANDE_DEMAIS",
-          `"${nome}" tem ${MIB_TEXTO(tamanho)}; o limite é ${MIB_TEXTO(TAMANHO_MAXIMO_ARQUIVO)} por arquivo.`,
+          `"${nome}" tem ${textoMiB(tamanho)}; o limite é ${textoMiB(TAMANHO_MAXIMO_ARQUIVO)} por arquivo.`,
         );
       }
       const tipoTexto = tipo === undefined || tipo === null ? "" : tipo;
@@ -238,8 +266,16 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
     },
 
     async consultar(id) {
+      const { meta } = arquivos(id);
       const dados = await lerMeta(id);
-      return estado(dados, await offsetAtual(dados));
+      const offset = await offsetAtual(dados);
+      if (dados.resultado || offset < dados.tamanho) return estado(dados, offset);
+      // Todos os bytes chegaram, mas a conferência não terminou (ex.: falha de E/S): tenta de novo, na fila da sessão.
+      return emFila(meta, async () => {
+        const atual = await lerMeta(id);
+        if (atual.resultado) return estado(atual, atual.tamanho);
+        return estado(await finalizar(atual), atual.tamanho);
+      });
     },
 
     async enviarPedaco(id, offsetDeclarado, corpo) {
@@ -262,7 +298,7 @@ export function criarServicoUploads(opcoes: OpcoesServico = {}): ServicoUploads 
           throw new ErroUpload(400, "PEDACO_VAZIO", "O pedaço chegou vazio.");
         }
         if (corpo.byteLength > TAMANHO_PEDACO) {
-          throw new ErroUpload(413, "PEDACO_GRANDE_DEMAIS", `Cada pedaço tem no máximo ${MIB_TEXTO(TAMANHO_PEDACO)}.`);
+          throw new ErroUpload(413, "PEDACO_GRANDE_DEMAIS", `Cada pedaço tem no máximo ${textoMiB(TAMANHO_PEDACO)}.`);
         }
         if (atual + corpo.byteLength > dados.tamanho) {
           throw new ErroUpload(413, "ARQUIVO_GRANDE_DEMAIS", `O pedaço passa do tamanho declarado (${dados.tamanho} bytes).`);

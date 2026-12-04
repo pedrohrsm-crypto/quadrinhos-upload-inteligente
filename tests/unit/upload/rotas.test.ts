@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TAMANHO_MAXIMO_ARQUIVO, TAMANHO_PEDACO } from "@/lib/upload/limites";
-import { criar, dataDirTemporario, get, head, jpegPequeno, patch, pngPequeno, pngRuido, sha256 } from "./apoio";
+import { criar, dataDirTemporario, get, head, jpegPequeno, patch, pngPequeno, pngRuido, pngSoCabecalho, sha256 } from "./apoio";
 
 let ambiente: ReturnType<typeof dataDirTemporario>;
 beforeEach(() => {
@@ -110,22 +110,38 @@ describe("upload retomável — protocolo", () => {
 });
 
 describe("upload retomável — segurança", () => {
-  it.each(["../../etc", "../etc", "..%2F..%2Fetc", "../uploads/x", "abc", "00000000-0000-0000-0000-000000000000", "A1B2C3D4-0000-4000-8000-000000000000"])(
-    "id fora do formato (%s) → 400 em HEAD, GET e PATCH, sem tocar o disco",
-    async (id) => {
-      // Um alvo plausível para path traversal: se o id virasse caminho, isto seria lido ou escrito.
-      mkdirSync(path.join(ambiente.raiz, "uploads"), { recursive: true });
-      writeFileSync(path.join(ambiente.raiz, "etc.json"), JSON.stringify({ id, tamanho: 10, nome: "x.png", extensao: "png" }));
-      writeFileSync(path.join(ambiente.raiz, "etc.parte"), "");
+  const UUID = "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b";
+  it.each([
+    "../../etc",
+    "../etc",
+    "..%2F..%2Fetc",
+    "../uploads/x",
+    "abc",
+    "00000000-0000-0000-0000-000000000000",
+    "A1B2C3D4-0000-4000-8000-000000000000",
+    // Variantes com um UUID v4 válido dentro: só as âncoras ^ e $ do formato as recusam.
+    `../../x/${UUID}`,
+    `x${UUID}`,
+    `${UUID}/../../x`,
+    `${UUID}\n`,
+  ])("id fora do formato (%j) → 400 em HEAD, GET e PATCH, sem tocar o alvo plantado", async (id) => {
+    // Alvo plantado exatamente onde `uploads/<id>.json` cairia se o id virasse caminho (fora de uploads/ nos casos de traversal).
+    const pasta = path.join(ambiente.raiz, "uploads");
+    const meta = path.resolve(pasta, `${id}.json`);
+    const parte = path.resolve(pasta, `${id}.parte`);
+    expect(meta.startsWith(path.dirname(ambiente.raiz))).toBe(true); // o alvo fica dentro do DATA_DIR temporário
+    mkdirSync(path.dirname(meta), { recursive: true });
+    mkdirSync(pasta, { recursive: true });
+    writeFileSync(meta, JSON.stringify({ id, nome: "x.png", tamanho: 10, tipo: "", extensao: "png", criadoEm: "2026-12-03T00:00:00Z" }));
+    writeFileSync(parte, "");
 
-      expect((await head(id)).status).toBe(400);
-      const g = await get(id);
-      expect(g.status).toBe(400);
-      expect(await g.json()).toMatchObject({ erro: "ID_INVALIDO" });
-      expect((await patch(id, 0, new Uint8Array(10))).status).toBe(400);
-      expect(readFileSync(path.join(ambiente.raiz, "etc.parte")).length).toBe(0);
-    },
-  );
+    expect((await head(id)).status).toBe(400);
+    const g = await get(id);
+    expect(g.status).toBe(400);
+    expect(await g.json()).toMatchObject({ erro: "ID_INVALIDO" });
+    expect((await patch(id, 0, new Uint8Array(10))).status).toBe(400);
+    expect(readFileSync(parte).length).toBe(0);
+  });
 
   it("id no formato certo mas inexistente → 404", async () => {
     const r = await head("3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b");
@@ -157,6 +173,28 @@ describe("upload retomável — segurança", () => {
     const r = await patch(id, 0, jpeg);
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ erro: "FORMATO_DIVERGENTE" });
+    expect(readdirSync(path.join(ambiente.raiz, "uploads"))).toEqual([]);
+    expect(existsSync(path.join(ambiente.raiz, "envios"))).toBe(false);
+    expect((await head(id)).status).toBe(404);
+  });
+
+  it("bomba de pixels (PNG 2000×60000 só no cabeçalho) → 422 IMAGEM_GRANDE_DEMAIS e a sessão é descartada", async () => {
+    const bomba = pngSoCabecalho(2000, 60_000);
+    const id = await novaSessao("012.png", bomba.length);
+    const r = await patch(id, 0, bomba);
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ erro: "IMAGEM_GRANDE_DEMAIS" });
+    expect(readdirSync(path.join(ambiente.raiz, "uploads"))).toEqual([]);
+  });
+
+  it("no limite de pixels (2000×50000) o cabeçalho passa e a recusa é por conteúdo, não por tamanho", async () => {
+    const r = await (async () => {
+      const png = pngSoCabecalho(2000, 50_000);
+      const id = await novaSessao("013.png", png.length);
+      return patch(id, 0, png);
+    })();
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ erro: "NAO_E_IMAGEM" });
   });
 
   it("tamanho acima de 30 MiB → 413 na criação", async () => {
@@ -188,6 +226,7 @@ describe("upload retomável — segurança", () => {
   it.each([
     [{ nome: "001.gif", tamanho: 10, tipo: "image/gif" }, 415],
     [{ nome: "001", tamanho: 10, tipo: "" }, 415],
+    [{ nome: ".png", tamanho: 10, tipo: "image/png" }, 415],
     [{ nome: "001.png", tamanho: 10, tipo: "text/html" }, 415],
     [{ nome: "001.png", tamanho: 0, tipo: "image/png" }, 400],
     [{ nome: "001.png", tamanho: 1.5, tipo: "image/png" }, 400],

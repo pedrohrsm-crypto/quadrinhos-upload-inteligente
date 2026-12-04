@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 import sharp from "sharp";
 import { POST } from "@/app/api/uploads/route";
 import { GET, HEAD, PATCH } from "@/app/api/uploads/[id]/route";
@@ -37,6 +38,33 @@ export async function pngRuido(largura: number, altura: number, semente = 7): Pr
     bruto[i] = x & 0xff;
   }
   return sharp(bruto, { raw: { width: largura, height: altura, channels: 3 } }).png({ compressionLevel: 0 }).toBuffer();
+}
+
+function bloco(tipo: string, dados: Buffer): Buffer {
+  const tamanho = Buffer.alloc(4);
+  tamanho.writeUInt32BE(dados.length);
+  const corpo = Buffer.concat([Buffer.from(tipo, "ascii"), dados]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(corpo));
+  return Buffer.concat([tamanho, corpo, crc]);
+}
+
+/**
+ * PNG com cabeçalho de `largura × altura` e quase nenhum dado: o cabeçalho promete a imagem inteira
+ * (bomba de descompressão), mas o arquivo tem poucos bytes.
+ */
+export function pngSoCabecalho(largura: number, altura: number): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(largura, 0);
+  ihdr.writeUInt32BE(altura, 4);
+  ihdr.writeUInt8(8, 8); // 8 bits
+  ihdr.writeUInt8(0, 9); // tons de cinza
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    bloco("IHDR", ihdr),
+    bloco("IDAT", deflateSync(Buffer.alloc(largura + 1))), // só a primeira linha
+    bloco("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 export async function pngPequeno(largura = 800, altura = 600): Promise<Buffer> {

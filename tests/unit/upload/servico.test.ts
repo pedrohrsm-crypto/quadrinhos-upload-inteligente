@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { lerCorpoLimitado } from "@/lib/upload/http";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lerCorpoLimitado, respostaDeErro } from "@/lib/upload/http";
 import { TAMANHO_PEDACO } from "@/lib/upload/limites";
 import { ErroUpload, criarServicoUploads } from "@/lib/upload/sessoes";
-import { dataDirTemporario } from "./apoio";
+import { dataDirTemporario, pngPequeno, sha256 } from "./apoio";
 
 let ambiente: ReturnType<typeof dataDirTemporario>;
 beforeEach(() => {
@@ -29,6 +31,51 @@ describe("serviço de sessões (sem a rota na frente)", () => {
     const rejeitado = resultados.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect(rejeitado.reason).toMatchObject({ status: 409, offset: TAMANHO_PEDACO });
     expect((await servico.consultar(id)).offset).toBe(TAMANHO_PEDACO);
+  });
+});
+
+describe("falhas na conferência do upload concluído", () => {
+  it("falha de E/S na leitura: erro com `cause`, sem 422 e sem descartar; a próxima consulta conclui", async () => {
+    const png = await pngPequeno();
+    const falhaDisco = Object.assign(new Error("EMFILE: too many open files"), { code: "EMFILE" });
+    const comDefeito = criarServicoUploads({ raiz: ambiente.raiz, lerArquivo: () => Promise.reject(falhaDisco) });
+    const { id } = await comDefeito.criar({ nome: "014.png", tamanho: png.length, tipo: "image/png" });
+
+    const erro = await comDefeito.enviarPedaco(id, "0", png).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(Error);
+    expect(erro).not.toBeInstanceOf(ErroUpload);
+    expect((erro as Error).cause).toBe(falhaDisco);
+    // A sessão continua: bytes no lugar, offset no fim.
+    expect(existsSync(path.join(ambiente.raiz, "uploads", `${id}.parte`))).toBe(true);
+    await expect(comDefeito.consultar(id)).rejects.toThrow("Falha ao ler");
+
+    // Disco de volta: a consulta refaz a conferência e devolve o resultado.
+    const estado = await criarServicoUploads({ raiz: ambiente.raiz }).consultar(id);
+    expect(estado.offset).toBe(png.length);
+    expect(estado.resultado).toMatchObject({ chave: `envios/${id}.png`, largura: 800, altura: 600, formato: "png" });
+    expect(sha256(readFileSync(path.join(ambiente.raiz, estado.resultado!.chave)))).toBe(sha256(png));
+  });
+
+  it("erro que não é ErroUpload vira 500 com console.error, sem vazar a mensagem interna", async () => {
+    const espiao = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const interno = new Error("Falha ao ler o upload concluído x.", { cause: new Error("EMFILE") });
+      const r = respostaDeErro(interno);
+      expect(r.status).toBe(500);
+      expect(await r.json()).toEqual({ erro: "ERRO_INTERNO", mensagem: "Erro inesperado no servidor." });
+      expect(espiao).toHaveBeenCalledWith("[uploads] erro inesperado", interno);
+    } finally {
+      espiao.mockRestore();
+    }
+  });
+
+  it("422 de conteúdo guarda o erro do sharp em `cause`", async () => {
+    const servico = criarServicoUploads({ raiz: ambiente.raiz });
+    const falso = new TextEncoder().encode("texto com extensão .png");
+    const { id } = await servico.criar({ nome: "015.png", tamanho: falso.length, tipo: "image/png" });
+    const erro = (await servico.enviarPedaco(id, "0", falso).catch((e: unknown) => e)) as ErroUpload;
+    expect(erro).toMatchObject({ status: 422, codigo: "NAO_E_IMAGEM" });
+    expect(erro.cause).toBeInstanceOf(Error);
   });
 });
 
@@ -59,5 +106,13 @@ describe("lerCorpoLimitado", () => {
 
   it("recusa quando o corpo passa do limite sem Content-Length (ou com um que mente)", async () => {
     await expect(lerCorpoLimitado(pedido(200_000), 1000)).rejects.toMatchObject({ status: 413 });
+  });
+});
+
+describe("textos derivados das regras", () => {
+  it("lista de extensões e MiB vêm das constantes", async () => {
+    const { textoExtensoesAceitas, textoMiB, TAMANHO_MAXIMO_ARQUIVO } = await import("@/lib/upload/limites");
+    expect(textoExtensoesAceitas()).toBe(".png, .jpg, .jpeg ou .webp");
+    expect(textoMiB(TAMANHO_MAXIMO_ARQUIVO)).toBe("30 MiB");
   });
 });

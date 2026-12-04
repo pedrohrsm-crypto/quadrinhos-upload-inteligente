@@ -4,6 +4,7 @@
  * `changes`: escrita que não afeta linha lança `ErroDeDominio("ESCRITA_SEM_EFEITO")`.
  */
 import type { RunResult } from "better-sqlite3";
+import { ChaveInvalida, validarChave } from "../armazenamento";
 import type { BancoDeDados } from "./conexao";
 import {
   IDIOMAS,
@@ -33,6 +34,7 @@ export type CodigoDoErro =
   | "JA_PUBLICADO"
   | "NAO_PUBLICADO"
   | "REVISAO_PENDENTE"
+  | "VERSAO_DESATUALIZADA"
   | "SEM_PAGINAS"
   | "CONTEUDO_INVALIDO"
   | "JUSTIFICATIVA_CURTA"
@@ -161,6 +163,18 @@ function exigirPaginas(versao: LinhaVersao): void {
   }
 }
 
+/** Revisão é sempre N+1: a versão precisa ser mais nova que a publicada, senão republicaria conteúdo antigo. */
+function exigirMaisNovaQueAPublicada(db: BancoDeDados, versao: LinhaVersao, episodio: LinhaEpisodio): void {
+  if (episodio.versao_publicada === null) return;
+  const publicada = lerVersao(db, episodio.versao_publicada);
+  if (versao.numero <= publicada.numero) {
+    throw new ErroDeDominio(
+      "VERSAO_DESATUALIZADA",
+      `Versão ${versao.numero} não é mais nova que a publicada (${publicada.numero}); crie uma revisão nova.`,
+    );
+  }
+}
+
 /** Muda o estado conferindo o estado de origem no próprio UPDATE (guarda contra corrida). */
 function transitar(
   db: BancoDeDados,
@@ -190,15 +204,37 @@ function definirPublicada(db: BancoDeDados, episodioId: number, versaoId: number
   );
 }
 
+/**
+ * Todo caminho gravado é uma chave do armazenamento: relativa, sem `..`, sem barra invertida nem segmento vazio.
+ * A regra mora em `validarChave` (src/lib/armazenamento); aqui ela só vira erro de domínio.
+ */
+function exigirCaminho(caminho: unknown, onde: string): void {
+  try {
+    validarChave(caminho as string);
+  } catch (erro) {
+    if (erro instanceof ChaveInvalida) {
+      throw new ErroDeDominio("CONTEUDO_INVALIDO", `Caminho inválido em ${onde}: ${JSON.stringify(caminho)}.`);
+    }
+    throw erro;
+  }
+}
+
 function validarConteudo(conteudo: ConteudoDaVersao): void {
   if (conteudo.paginas.length < 1) {
     throw new ErroDeDominio("SEM_PAGINAS", "O envio não tem páginas.");
   }
+  if (conteudo.capaCaminho !== undefined && conteudo.capaCaminho !== null) {
+    exigirCaminho(conteudo.capaCaminho, "capa");
+  }
   for (const pagina of conteudo.paginas) {
+    exigirCaminho(pagina.arteCaminho, `arte da página ${pagina.numero}`);
+    paresDe(pagina.camadas, `página ${pagina.numero}`);
     if (pagina.paineis.length < 1) {
       throw new ErroDeDominio("CONTEUDO_INVALIDO", `Página ${pagina.numero} sem painéis.`);
     }
     for (const painel of pagina.paineis) {
+      exigirCaminho(painel.arteCaminho, `painel ${painel.ordem} da página ${pagina.numero}`);
+      paresDe(painel.camadas, `painel ${painel.ordem} da página ${pagina.numero}`);
       if (painel.yInicio < 0 || painel.altura <= 0 || painel.yInicio + painel.altura > pagina.altura) {
         throw new ErroDeDominio(
           "CONTEUDO_INVALIDO",
@@ -209,13 +245,14 @@ function validarConteudo(conteudo: ConteudoDaVersao): void {
   }
 }
 
-/** Pares (idioma, caminho) na ordem de `IDIOMAS`; idioma desconhecido ou caminho vazio é erro, não some. */
+/** Pares (idioma, caminho) na ordem de `IDIOMAS`; idioma desconhecido ou caminho inválido é erro, não some. */
 function paresDe(camadas: CamadasPorIdioma | undefined, onde: string): [Idioma, string][] {
   const entradas = Object.entries(camadas ?? {});
   for (const [idioma, caminho] of entradas) {
-    if (!ehIdioma(idioma) || typeof caminho !== "string" || caminho.trim() === "") {
+    if (!ehIdioma(idioma)) {
       throw new ErroDeDominio("CONTEUDO_INVALIDO", `Camada "${idioma}" inválida em ${onde}.`);
     }
+    exigirCaminho(caminho, `camada ${idioma} de ${onde}`);
   }
   return IDIOMAS.filter((i) => camadas?.[i] !== undefined).map((i) => [i, camadas![i]!]);
 }
@@ -355,6 +392,7 @@ export function enviarRevisao(db: BancoDeDados, versaoId: number): void {
       );
     }
     exigirEstado(versao, "enviarRevisao");
+    exigirMaisNovaQueAPublicada(db, versao, episodio);
     exigirPaginas(versao);
     const pendente = db
       .prepare("SELECT id FROM versao WHERE episodio_id = ? AND estado = 'em_moderacao'")
@@ -375,6 +413,7 @@ export function aprovarVersao(db: BancoDeDados, versaoId: number): void {
     const versao = lerVersao(db, versaoId);
     exigirEstado(versao, "aprovar");
     const episodio = lerEpisodio(db, versao.episodio_id);
+    exigirMaisNovaQueAPublicada(db, versao, episodio);
     const quando = agora();
     if (episodio.versao_publicada !== null) {
       transitar(db, episodio.versao_publicada, "substituir");

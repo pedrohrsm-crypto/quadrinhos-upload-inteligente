@@ -2,7 +2,7 @@
  * Limites e formatos do upload retomável. Único lugar destas regras; servidor (`sessoes.ts`) e navegador
  * (`cliente.ts`) importam daqui. As extensões aceitas vêm de `@/lib/lote` (docs/DOMINIO.md).
  */
-import { EXTENSOES_ACEITAS, LARGURA_MAXIMA } from "@/lib/lote/tipos";
+import { EXTENSOES_ACEITAS, LARGURA_MAXIMA, textoExtensoesAceitas } from "@/lib/lote/tipos";
 
 export const MIB = 1024 * 1024;
 /** Tamanho de cada pedaço enviado por PATCH (o último pode ser menor). */
@@ -18,11 +18,8 @@ export function textoMiB(bytes: number): string {
   return `${(bytes / MIB).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MiB`;
 }
 
-/** ".png, .jpg, .jpeg ou .webp", derivado de `EXTENSOES_ACEITAS`. */
-export function textoExtensoesAceitas(): string {
-  const lista = EXTENSOES_ACEITAS.map((e) => `.${e}`);
-  return lista.length === 1 ? lista[0]! : `${lista.slice(0, -1).join(", ")} ou ${lista[lista.length - 1]}`;
-}
+/** Reexportada: a função mora em `@/lib/lote/tipos`. */
+export { textoExtensoesAceitas };
 
 /** O `id` de sessão é um UUID v4 gerado pelo servidor; qualquer outra forma é recusada antes de tocar o disco. */
 export const FORMATO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

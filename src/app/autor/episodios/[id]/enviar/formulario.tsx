@@ -15,6 +15,8 @@ interface Props {
   revisao: boolean;
   /** Há uma revisão em moderação: nova revisão só depois da decisão. */
   bloqueado: boolean;
+  /** Demonstração somente leitura (issue #28): a pré-conferência funciona, mas enviar e publicar ficam desligados. */
+  avisoDemo: string | null;
 }
 
 type Fase = "escolhendo" | "enviando" | "publicando" | "concluido";
@@ -67,7 +69,7 @@ function descreverPagina(p: PaginaPlanejada | undefined): string {
   return `${p.arte.nome}${medida} · ${baloes}`;
 }
 
-export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
+export function FormularioEnvio({ episodioId, revisao, bloqueado, avisoDemo }: Props) {
   const roteador = useRouter();
   const idEntrada = useId();
   const idNota = useId();
@@ -124,7 +126,7 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
   }
 
   async function publicar() {
-    if (!conferencia?.podePublicar || medindo) return;
+    if (!conferencia?.podePublicar || medindo || avisoDemo) return;
     setFalha(null);
     try {
       setFase("enviando");
@@ -181,7 +183,7 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
   }
 
   const ocupado = fase === "enviando" || fase === "publicando";
-  const podePublicar = Boolean(conferencia?.podePublicar) && !medindo && !ocupado && !bloqueado;
+  const podePublicar = Boolean(conferencia?.podePublicar) && !medindo && !ocupado && !bloqueado && !avisoDemo;
   const rotuloBotao = revisao ? "Enviar revisão para moderação" : "Publicar episódio";
   const globais = conferencia?.achados.filter((a) => a.pagina === undefined) ?? [];
   const numerosDePagina = conferencia
@@ -191,7 +193,8 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
   const totalMinimoDePaineis = conferencia?.paginas.reduce((soma, p) => soma + (p.paineis ?? 1), 0) ?? 0;
 
   let motivoDoBloqueio: string | null = null;
-  if (bloqueado) motivoDoBloqueio = "Há uma revisão em moderação; espere a decisão para enviar outra.";
+  if (avisoDemo) motivoDoBloqueio = avisoDemo;
+  else if (bloqueado) motivoDoBloqueio = "Há uma revisão em moderação; espere a decisão para enviar outra.";
   else if (arquivos.length === 0) motivoDoBloqueio = "Escolha os arquivos do episódio para conferir.";
   else if (medindo) motivoDoBloqueio = "Medindo as imagens…";
   else if (conferencia && !conferencia.podePublicar) motivoDoBloqueio = "Corrija os erros da conferência para poder publicar.";

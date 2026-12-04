@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { obterBanco } from "@/lib/db/conexao";
+import { MENSAGEM_DEMO, emModoDemo } from "@/lib/demo";
 import { papelAtual } from "@/app/papel/servidor";
 import { lerDecisao, lerVersaoId, mensagemDoResultado, moderar } from "./moderar";
 
@@ -18,6 +19,8 @@ export async function decidir(anterior: EstadoDoFormulario, formulario: FormData
   const texto = formulario.get("justificativa");
   const justificativa = typeof texto === "string" ? texto : "";
   const falha = (erro: string): EstadoDoFormulario => ({ erro, justificativa, tentativa: anterior.tentativa + 1 });
+  // Demonstração somente leitura: recusa antes de ler o papel e a versão.
+  if (emModoDemo()) return falha(MENSAGEM_DEMO);
 
   const versaoId = lerVersaoId(formulario.get("versaoId"));
   if (versaoId === null) return falha("Versão inválida.");

@@ -131,11 +131,14 @@ test("moderador recusa: sem justificativa dá erro visível; com justificativa s
   const formulario = page.getByRole("form", { name: `Decisão sobre a versão ${numero}` });
   const justificativa = formulario.getByLabel(/Justificativa da recusa/);
   await formulario.getByRole("button", { name: "Recusar" }).click();
+  // Espera a resposta desta tentativa: o alerta da anterior já estaria na tela e o campo remonta com o texto devolvido.
+  await expect(formulario).toHaveAttribute("data-tentativa", "1");
   await expect(formulario.getByRole("alert")).toContainText("pelo menos 10 caracteres");
   await expect(justificativa).toHaveAttribute("aria-invalid", "true");
 
   await justificativa.fill("curta");
   await formulario.getByRole("button", { name: "Recusar" }).click();
+  await expect(formulario).toHaveAttribute("data-tentativa", "2");
   await expect(formulario.getByRole("alert")).toContainText("pelo menos 10 caracteres");
   await expect(justificativa).toHaveValue("curta"); // o texto digitado não some
   expect(comBanco((db) => obterVersao(db, versaoId)?.versao.estado)).toBe("em_moderacao");

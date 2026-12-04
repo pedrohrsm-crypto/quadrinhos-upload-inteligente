@@ -12,7 +12,12 @@ export function FormularioDeDecisao({ versaoId, versaoNumero }: { versaoId: numb
   const [estado, acao, enviando] = useActionState(decidir, INICIAL);
   const idErro = `erro-decisao-${versaoId}`;
   return (
-    <form action={acao} className={estilos.decisao} aria-label={`Decisão sobre a versão ${versaoNumero}`} noValidate>
+    <form
+      action={acao}
+      className={estilos.decisao} aria-label={`Decisão sobre a versão ${versaoNumero}`}
+      noValidate
+      data-tentativa={estado.tentativa}
+    >
       <input type="hidden" name="versaoId" value={versaoId} />
       <label htmlFor={`justificativa-${versaoId}`} className={estilos.rotulo}>
         Justificativa da recusa (obrigatória para recusar, mínimo de {JUSTIFICATIVA_MINIMA} caracteres)

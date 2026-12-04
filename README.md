@@ -9,10 +9,12 @@ mostra a versão publicada, com os balões no idioma escolhido.
 É um MVP de portfólio: roda inteiro na sua máquina, sem conta, sem chave e sem banco online. Obras, autores e
 imagens são fictícios e desenhados por código.
 
-![Fluxo completo: papel, upload em lote, pré-conferência com erro e sem erro, publicação, revisão, moderação e leitor em três idiomas](docs/imagens/fluxo.gif)
+![Fluxo completo: papel, upload em lote, pré-conferência com erro e sem erro, publicação, revisão, moderação e leitor com troca de idioma](docs/imagens/fluxo.gif)
 
 *O fluxo, do início ao fim: o autor envia um lote com buraco na numeração (a conferência barra), depois o lote
-certo (publica), envia uma revisão; o moderador compara lado a lado e aprova; o leitor troca o idioma dos balões.*
+certo (publica) e em seguida uma revisão com a página 2 recolorida; o moderador abre essa revisão, compara com a
+publicada lado a lado e aprova; o leitor mostra o episódio publicado e, no episódio de demonstração com balões em
+quatro idiomas, troca entre eles.*
 
 ## O que ele faz
 
@@ -95,7 +97,7 @@ O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pu
 Cada decisão com o porquê e o que mudaria na versão completa.
 
 **Next.js 15 (App Router) + React 19 + TypeScript estrito.**
-*Porquê:* telas de servidor para lista, moderação e leitor (lêem o banco direto, sem camada de API
+*Porquê:* telas de servidor para lista, moderação e leitor (leem o banco direto, sem camada de API
 intermediária), componente de cliente só onde há estado de verdade (o formulário de envio) e rotas de API para o
 protocolo de upload. *Versão completa:* mesma base; entram cache e revalidação por episódio.
 
@@ -106,10 +108,13 @@ abertura do banco (`CREATE TABLE IF NOT EXISTS`). *Versão completa:* banco gere
 versionadas aplicadas antes do deploy.
 
 **Armazenamento atrás de um adaptador.**
-*Porquê:* o resto do código só conhece a interface `Armazenamento`; a implementação grava em `$DATA_DIR/storage`.
-As imagens saem por uma rota própria que recusa chave com `..`, `%2e`, barra invertida e byte nulo (há teste de
-chaves maliciosas). *Versão completa:* outro adaptador, para armazenamento em nuvem com CDN na frente; nada
-fora do adaptador muda.
+*Porquê:* o resto do código conhece só a interface `Armazenamento` (gravar, importar, ler, existe, remover); a
+implementação local grava em `$DATA_DIR/storage`. As imagens saem por uma rota própria que recusa chave com `..`,
+`%2e`, barra invertida e byte nulo (há teste de chaves maliciosas). *Limite honesto:* o adaptador local é criado
+em três pontos (a rota de arquivos, a publicação e as sessões de upload), e as sessões em andamento ficam em
+`$DATA_DIR/storage/uploads/` no disco local, mesmo depois da troca. *Versão completa:* nuvem e CDN entram como
+outro adaptador, criado nesses três pontos (uma fábrica única de adaptador resolve), e o rascunho do upload
+passa para um armazenamento temporário próprio.
 
 **Upload retomável em pedaços de 1 MiB.**
 *Porquê:* arte de quadrinho é pesada e a rede do autor cai. O protocolo é de quatro passos: criar a sessão,
@@ -152,16 +157,16 @@ portões em todo pull request. *Versão completa:* testes visuais por captura e 
 
 ## Números
 
-Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem
-placa gráfica):
+Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem placa
+gráfica). O script rodou várias vezes no dia e os valores oscilam, então vão como intervalo:
 
-- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **73 ms**
-  (mediana de 10 amostras).
-- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 s** do
+- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **65 a 79 ms**
+  (mediana de 10 amostras por rodada, 6 rodadas).
+- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 a 1,8 s** do
   clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação.
 - **Suíte:** 323 testes de unidade e 21 de ponta a ponta, todos verdes.
 
-São medidas de uma máquina e de uma rodada, não uma promessa de desempenho; servem para dar ordem de grandeza.
+São medidas de uma máquina, não uma promessa de desempenho; servem para dar ordem de grandeza.
 
 ## O que ficaria para a versão completa
 
@@ -174,6 +179,8 @@ São medidas de uma máquina e de uma rodada, não uma promessa de desempenho; s
 - **OCR e edição dos balões** no próprio portal, em vez de camadas prontas.
 - **Acessibilidade e escala de 140%**: o MVP cobre 360 px e os dois temas; a auditoria completa de leitor de tela
   e de ampliação do texto fica para a versão completa.
+- **Comparação por conteúdo na moderação**: hoje a comparação olha o caminho do arquivo, então reenviar a mesma
+  arte conta como "arte trocada"; a versão completa compara o conteúdo (por exemplo, por hash).
 - **Pequenos endurecimentos já listados** na issue #26 (uma guarda sem teste, mensagens de erro, 403 de verdade
   nas páginas de moderação, regra de lint para exceções).
 
@@ -191,6 +198,8 @@ npx tsx scripts/capturas.ts --sem-build --sem-gif   # só os prints, reaproveita
 - O fluxo é gravado com `recordVideo` do Playwright e convertido em GIF com `ffmpeg` (paleta própria,
   960 px de largura, abaixo de 5 MB; a taxa de quadros e as cores caem sozinhas se estourar). Precisa do
   `ffmpeg` no `PATH`.
+- O navegador é o Chromium completo em modo `--headless=new` com `--lang=pt-BR`, para o botão nativo do campo de
+  arquivo sair em português; o modo headless padrão do Playwright não traduz a interface nativa.
 - Ao fim, o script imprime as medidas de corte e de publicação com a data.
 
 ## Estrutura

@@ -21,11 +21,11 @@ Montei um MVP que ataca esse trecho. Você solta a pasta; o portal:
 No leitor, o mesmo episódio troca de português para inglês, espanhol ou chinês só pelos balões.
 
 O que eu gostei de decidir:
-• SQLite local e armazenamento atrás de um adaptador: roda com `npm ci && npm run seed`, e trocar por nuvem e CDN mexe em um arquivo
+• SQLite local e armazenamento atrás de uma interface: roda com `npm ci && npm run seed`, e nuvem e CDN entram como outro adaptador, criado nos três pontos que hoje criam o local
 • a regra do lote mora num lugar só e roda no navegador e no servidor
 • revisão é versão nova (N+1); a publicada nunca é editada no lugar
 
-Medido: o corte de uma página de 2600 px leva 73 ms; publicar um lote de 4 páginas e 6 painéis, 1,3 s. 323 testes de unidade e 21 de ponta a ponta verdes.
+Medido numa máquina de desenvolvimento, em 04/12/2026: cortar uma página de 2600 px leva na casa de 0,1 s, e publicar o lote de teste (4 páginas, 6 painéis) leva menos de 2 s. 323 testes de unidade e 21 de ponta a ponta verdes.
 
 O README tem o GIF do fluxo, os prints em 1280 e 360 px, as decisões técnicas com o porquê e a lista do que ficaria para uma versão completa (login real, fila de processamento, expiração das sessões de upload).
 

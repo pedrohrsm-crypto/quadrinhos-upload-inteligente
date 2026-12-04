@@ -6,6 +6,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { ROTULO_IDIOMA, preconferir, type Achado, type ArquivoLote, type PaginaPlanejada } from "@/lib/lote";
 import { ErroEnvio, enviarArquivo, type ResultadoEnvio } from "@/lib/upload/cliente";
 import { extensaoAceita } from "@/lib/upload/limites";
+import { alertaDeMedicao, naoMedidos, type Medida } from "./medicao";
 import estilos from "../../../autor.module.css";
 
 interface Props {
@@ -14,11 +15,6 @@ interface Props {
   revisao: boolean;
   /** Há uma revisão em moderação: nova revisão só depois da decisão. */
   bloqueado: boolean;
-}
-
-interface Medida {
-  largura: number;
-  altura: number;
 }
 
 type Fase = "escolhendo" | "enviando" | "publicando" | "concluido";
@@ -33,7 +29,10 @@ interface Concluido {
 const ROTULO_NIVEL = { erro: "Erro", alerta: "Alerta", info: "Info" } as const;
 const CLASSE_NIVEL = { erro: estilos.nivelErro, alerta: estilos.nivelAlerta, info: estilos.nivelInfo } as const;
 
-/** Mede a imagem no navegador; `null` se o navegador não consegue decodificar (o servidor confere de novo). */
+/**
+ * Mede a imagem no navegador; `null` se o navegador não consegue decodificar. O autor vê um alerta
+ * (`alertaDeMedicao`) e o servidor confere as dimensões de novo ao publicar.
+ */
 async function medir(arquivo: File): Promise<Medida | null> {
   if (!extensaoAceita(arquivo.name)) return null;
   try {
@@ -41,7 +40,8 @@ async function medir(arquivo: File): Promise<Medida | null> {
     const medida = { largura: imagem.width, altura: imagem.height };
     imagem.close();
     return medida;
-  } catch {
+  } catch (e) {
+    console.warn(`[autor] o navegador não conseguiu medir "${arquivo.name}"`, e);
     return null;
   }
 }
@@ -187,6 +187,7 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
   const numerosDePagina = conferencia
     ? [...new Set([...conferencia.paginas.map((p) => p.pagina), ...conferencia.achados.flatMap((a) => (a.pagina === undefined ? [] : [a.pagina]))])].sort((a, b) => a - b)
     : [];
+  const alertaDeMedida = medindo ? null : alertaDeMedicao(naoMedidos(arquivos, medidas));
   const totalMinimoDePaineis = conferencia?.paginas.reduce((soma, p) => soma + (p.paineis ?? 1), 0) ?? 0;
 
   let motivoDoBloqueio: string | null = null;
@@ -228,6 +229,11 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado }: Props) {
             <li>Idiomas: {conferencia.idiomas.length > 0 ? conferencia.idiomas.map((i) => ROTULO_IDIOMA[i]).join(", ") : "nenhum"}</li>
             <li>Pelo menos {totalMinimoDePaineis} painéis</li>
           </ul>
+          {alertaDeMedida ? (
+            <p className={`${estilos.achado} ${estilos.nivelAlerta}`}>
+              <span className={estilos.etiqueta}>Alerta:</span> {alertaDeMedida}
+            </p>
+          ) : null}
           {globais.length > 0 ? (
             <div>
               <h3>Lote</h3>

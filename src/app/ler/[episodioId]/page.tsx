@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { obterBanco } from "@/lib/db/conexao";
 import { obterVersaoPublicada } from "@/lib/db/repositorio";
 import { NOME_DO_IDIOMA } from "@/lib/db/tipos";
-import { escolherIdioma, montarPaineis } from "../leitor";
+import { LANG_DO_IDIOMA, escolherIdioma, montarPaineis } from "../leitor";
 import estilos from "../leitor.module.css";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export default async function LerEpisodio({ params, searchParams }: Props) {
               href={`/ler/${versao.episodio.id}?idioma=${i}`}
               className={estilos.idioma}
               aria-current={i === idioma ? "true" : undefined}
-              lang={i === "PORT" ? "pt" : i === "ENG" ? "en" : i === "ESP" ? "es" : "zh"}
+              lang={LANG_DO_IDIOMA[i]}
             >
               {NOME_DO_IDIOMA[i]}
             </Link>

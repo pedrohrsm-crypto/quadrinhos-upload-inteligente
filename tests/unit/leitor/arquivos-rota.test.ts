@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET } from "@/app/arquivos/[...chave]/route";
@@ -31,6 +31,7 @@ describe("GET /arquivos/[...chave]", () => {
     expect(r.headers.get("Content-Type")).toBe("image/png");
     expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(r.headers.get("Content-Length")).toBe(String(PNG.length));
+    expect(r.headers.get("Cache-Control")).toBe("public, max-age=300");
     expect(Buffer.from(await r.arrayBuffer()).equals(PNG)).toBe(true);
   });
 
@@ -63,6 +64,12 @@ describe("GET /arquivos/[...chave]", () => {
     const r = await pedir(...segmentos);
     expect(r.status).toBe(400);
     expect(await r.text()).not.toContain(SEGREDO);
+  });
+
+  it("erro de disco que não é chave inválida nem inexistente é relançado, não vira 404 nem 400", async () => {
+    // Link simbólico que aponta para si mesmo: `readFile` falha com ELOOP, um erro que a rota não conhece.
+    symlinkSync("laco.png", path.join(ambiente.raiz, "seed", "obra", "laco.png"));
+    await expect(pedir("seed", "obra", "laco.png")).rejects.toMatchObject({ code: "ELOOP" });
   });
 
   it("a imagem de uploads/ existe em disco, mas nunca é servida", async () => {

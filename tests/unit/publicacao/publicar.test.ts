@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Armazenamento } from "@/lib/armazenamento";
 import { ErroDeDominio, obterEpisodio, obterVersao } from "@/lib/db/repositorio";
 import { ErroPublicacao, chaveDeEnvioValida, publicarLote } from "@/lib/publicacao";
+import { TAMANHO_MAXIMO_NOME } from "@/lib/upload/limites";
 import { PAINEIS_DO_LOTE_VALIDO } from "../../../scripts/fixtures";
 import { contarArquivos, contarVersoes, criarCenario, fixturesTemporarias, pngLiso, type Cenario } from "./apoio";
 
@@ -40,6 +42,12 @@ describe("chaveDeEnvioValida: só a forma que o upload gera", () => {
     ["começa subindo", `../envios/${randomUUID()}.png`],
     ["absoluto", "/etc/passwd"],
     ["pasta reservada das sessões", `uploads/${randomUUID()}.json`],
+    // Mesmo formato <uuid>.<ext> do upload, mas fora de envios/: o prefixo é a fronteira de segurança da publicação.
+    ["outra pasta com uuid e extensão válidos", `outros/${randomUUID()}.png`],
+    ["pasta reservada com uuid e extensão válidos", `uploads/${randomUUID()}.png`],
+    ["prefixo em maiúsculas", `ENVIOS/${randomUUID()}.png`],
+    ["prefixo dentro de outra pasta", `seed/envios/${randomUUID()}.png`],
+    ["uuid sem pasta", `${randomUUID()}.png`],
     ["id que não é UUID v4", "envios/abc.png"],
     ["extensão fora da lista", `envios/${randomUUID()}.gif`],
     ["jpeg em vez de jpg", `envios/${randomUUID()}.jpeg`],
@@ -199,5 +207,69 @@ describe("publicarLote: o servidor refaz a pré-conferência", () => {
   it("pedido sem arquivos é inválido", async () => {
     const e = await erroDe(publicarLote({ episodioId: c.episodioId, arquivos: [] }, deps()));
     expect((e as ErroPublicacao).codigo).toBe("PEDIDO_INVALIDO");
+  });
+});
+
+describe("publicarLote: extensão e nome", () => {
+  it("nome .jpeg casa com a chave .jpg que o upload grava (normalização pelas tabelas de upload/limites)", async () => {
+    const arquivos = await c.enviarPasta(fixtures.valido);
+    const i = arquivos.findIndex((a) => a.nome === "002.jpg");
+    expect(arquivos[i]!.chave).toMatch(/\.jpg$/);
+    arquivos[i] = { nome: "002.JPEG", chave: arquivos[i]!.chave };
+    const r = await publicarLote({ episodioId: c.episodioId, arquivos }, deps());
+    expect(r).toMatchObject({ estado: "publicada", paginas: 4 });
+  });
+
+  it(`nome de ${TAMANHO_MAXIMO_NOME} caracteres passa da conferência do nome; um a mais é recusado citando o limite`, async () => {
+    const no = (tamanho: number) => `${"p".repeat(tamanho - "001.png".length)}001.png`;
+    const chave = `outros/${randomUUID()}.png`; // chave ruim de propósito: o pedido para logo depois do nome
+    const noLimite = await erroDe(publicarLote({ episodioId: c.episodioId, arquivos: [{ nome: no(TAMANHO_MAXIMO_NOME), chave }] }, deps()));
+    expect((noLimite as ErroPublicacao).codigo).toBe("CHAVE_INVALIDA");
+
+    const longo = await erroDe(publicarLote({ episodioId: c.episodioId, arquivos: [{ nome: no(TAMANHO_MAXIMO_NOME + 1), chave }] }, deps()));
+    expect((longo as ErroPublicacao).codigo).toBe("PEDIDO_INVALIDO");
+    expect((longo as ErroPublicacao).message).toContain(`até ${TAMANHO_MAXIMO_NOME} caracteres`);
+  });
+});
+
+describe("publicarLote: falhas no meio do caminho", () => {
+  it("CORTE_FALHOU leva mensagem fixa ao cliente; o detalhe da biblioteca fica na causa e no console.error", async () => {
+    const erroNoConsole = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const inteiro = await pngLiso(800, 1000);
+      // Cabeçalho íntegro (o servidor mede 800×1000), corpo cortado ao meio: só o corte descobre.
+      const truncado = await c.enviar("001.png", inteiro.subarray(0, Math.floor(inteiro.length / 2)));
+      const e = await erroDe(publicarLote({ episodioId: c.episodioId, arquivos: [truncado] }, deps()));
+      expect(e).toBeInstanceOf(ErroPublicacao);
+      expect((e as ErroPublicacao).codigo).toBe("CORTE_FALHOU");
+      expect((e as ErroPublicacao).message).toBe("Não foi possível cortar a página 1. Confira o arquivo e envie de novo.");
+      const causa = (e as ErroPublicacao).cause;
+      expect(causa).toBeInstanceOf(Error);
+      expect(erroNoConsole).toHaveBeenCalledWith(expect.stringContaining("[publicacao]"), causa);
+      expect(contarVersoes(c.db, c.episodioId)).toBe(0);
+    } finally {
+      erroNoConsole.mockRestore();
+    }
+  });
+
+  it("episódio que some durante a publicação dá NAO_ENCONTRADO (404) e não deixa painel gravado", async () => {
+    const arquivos = await c.enviarPasta(fixtures.valido);
+    let apagado = false;
+    const armazenamento: Armazenamento = {
+      ...c.armazenamento,
+      // Na primeira gravação de painel, outro pedido apaga o episódio (a transação ainda não começou).
+      gravar: async (chave, dados) => {
+        if (!apagado) {
+          expect(c.db.prepare("DELETE FROM episodio WHERE id = ?").run(c.episodioId).changes).toBe(1);
+          apagado = true;
+        }
+        return c.armazenamento.gravar(chave, dados);
+      },
+    };
+    const e = await erroDe(publicarLote({ episodioId: c.episodioId, arquivos }, { db: c.db, armazenamento }));
+    expect(apagado).toBe(true);
+    expect(e).toBeInstanceOf(ErroDeDominio);
+    expect((e as ErroDeDominio).codigo).toBe("NAO_ENCONTRADO");
+    expect(contarArquivos(path.join(c.raizArmazenamento, "episodios"))).toBe(0);
   });
 });

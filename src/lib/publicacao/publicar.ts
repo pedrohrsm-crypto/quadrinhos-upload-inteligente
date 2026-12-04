@@ -17,9 +17,10 @@ import { criarArmazenamentoLocal } from "@/lib/armazenamento/local";
 import { obterBanco, type BancoDeDados } from "@/lib/db/conexao";
 import { ErroDeDominio, criarVersao, enviarRevisao, gravarPaginas, obterEpisodio, obterVersao, publicarPrimeiraVersao } from "@/lib/db/repositorio";
 import type { CamadasPorIdioma, EstadoVersao, PaginaEntrada, PainelEntrada } from "@/lib/db/tipos";
-import { interpretarNome, preconferir, type Achado, type ArquivoLote, type Idioma } from "@/lib/lote";
+import { preconferir, type Achado, type ArquivoLote, type Idioma } from "@/lib/lote";
 import { cortarPagina } from "@/lib/paineis";
-import { EXTENSAO_POR_FORMATO, TAMANHO_MAXIMO_NOME, idValido } from "@/lib/upload/limites";
+import { EXTENSAO_POR_FORMATO, FORMATO_POR_EXTENSAO, TAMANHO_MAXIMO_NOME, extensaoAceita, idValido } from "@/lib/upload/limites";
+import { paineisComCorte } from "./paineis-com-corte";
 
 export interface ArquivoEnviado {
   /** Nome original do arquivo: só um rótulo para a convenção de nomes, nunca um caminho. */
@@ -82,10 +83,13 @@ export function chaveDeEnvioValida(chave: unknown): chave is string {
   return idValido(resto.slice(0, ponto)) && EXTENSOES_DE_ENVIO.includes(resto.slice(ponto + 1));
 }
 
-/** Extensão normalizada como o upload a grava (`jpeg` → `jpg`). */
-function extensaoNormalizada(nome: string): string {
-  const e = interpretarNome(nome).extensao;
-  return e === "jpeg" ? "jpg" : e;
+/**
+ * Extensão como o upload a grava: extensão do nome → formato real → extensão gerada (`jpeg` → `jpg`), pelas tabelas
+ * de `@/lib/upload/limites`, as mesmas do upload. `undefined` se o nome não tem extensão aceita.
+ */
+function extensaoNormalizada(nome: string): string | undefined {
+  const e = extensaoAceita(nome);
+  return e === undefined ? undefined : EXTENSAO_POR_FORMATO[FORMATO_POR_EXTENSAO[e]];
 }
 
 function validarPedido(pedido: PedidoPublicacao): void {
@@ -99,7 +103,7 @@ function validarPedido(pedido: PedidoPublicacao): void {
   const chaves = new Set<string>();
   for (const a of pedido.arquivos) {
     if (typeof a !== "object" || a === null || typeof a.nome !== "string" || a.nome.trim() === "" || a.nome.length > TAMANHO_MAXIMO_NOME) {
-      throw new ErroPublicacao("PEDIDO_INVALIDO", "Cada arquivo precisa de um nome de até 255 caracteres.");
+      throw new ErroPublicacao("PEDIDO_INVALIDO", `Cada arquivo precisa de um nome de até ${TAMANHO_MAXIMO_NOME} caracteres.`);
     }
     if (!chaveDeEnvioValida(a.chave)) {
       throw new ErroPublicacao("CHAVE_INVALIDA", `"${a.nome}": só valem arquivos enviados pelo upload; a chave informada não é de um envio.`);
@@ -193,10 +197,12 @@ export async function publicarLote(pedido: PedidoPublicacao, deps: DependenciasP
       try {
         cortada = await cortarPagina({ arte: arteBytes, camadas: camadasBytes });
       } catch (e) {
-        throw new ErroPublicacao("CORTE_FALHOU", `Não foi possível cortar a página ${p.pagina}: ${e instanceof Error ? e.message : String(e)}`, [], { cause: e });
+        // O detalhe da biblioteca de imagem fica no log do servidor; o cliente recebe uma mensagem fixa.
+        console.error(`[publicacao] corte da página ${p.pagina} falhou`, e);
+        throw new ErroPublicacao("CORTE_FALHOU", `Não foi possível cortar a página ${p.pagina}. Confira o arquivo e envie de novo.`, [], { cause: e });
       }
       const paineis: PainelEntrada[] = [];
-      for (const [i, painel] of cortada.paineis.entries()) {
+      for (const { painel, corte } of paineisComCorte(cortada)) {
         const base = `${pasta}/${numeroNoNome(p.pagina)}_${painel.ordem}`;
         const arteChave = `${base}.webp`;
         await armazenamento.gravar(arteChave, painel.arte);
@@ -208,7 +214,6 @@ export async function publicarLote(pedido: PedidoPublicacao, deps: DependenciasP
           gravados.push(chave);
           camadasDoPainel[idioma] = chave;
         }
-        const corte = cortada.cortes[i] as { y: number; altura: number };
         paineis.push({ ordem: painel.ordem, yInicio: corte.y, altura: corte.altura, arteCaminho: arteChave, camadas: camadasDoPainel });
       }
       paginas.push({ numero: p.pagina, arteCaminho: chaveDe(p.arte), largura: medida.largura, altura: medida.altura, camadas: camadasChave, paineis });
@@ -218,8 +223,9 @@ export async function publicarLote(pedido: PedidoPublicacao, deps: DependenciasP
     const capaChave = conferido.capa ? chaveDe(conferido.capa) : null;
     return db.transaction((): ResultadoPublicacao => {
       const episodio = obterEpisodio(db, pedido.episodioId);
+      // Apagado entre a conferência inicial e aqui: o mesmo 404 do começo, como no resto do módulo.
       if (!episodio) {
-        throw new ErroPublicacao("PEDIDO_INVALIDO", `Episódio ${pedido.episodioId} não existe.`);
+        throw new ErroDeDominio("NAO_ENCONTRADO", `Episódio ${pedido.episodioId} não existe.`);
       }
       const jaPublicado = episodio.versaoPublicadaId !== null;
       const versaoId = criarVersao(db, { episodioId: pedido.episodioId, notaDoAutor: pedido.notaDoAutor ?? null });

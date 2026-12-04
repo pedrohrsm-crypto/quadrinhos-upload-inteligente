@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PAINEIS_IMEDIATOS, carregamentoDoPainel, escolherIdioma, montarPaineis, tipoDaImagem, urlDoArquivo } from "@/app/ler/leitor";
+import { LANG_DO_IDIOMA, PAINEIS_IMEDIATOS, carregamentoDoPainel, escolherIdioma, montarPaineis, tipoDaImagem, urlDoArquivo } from "@/app/ler/leitor";
+import { IDIOMAS } from "@/lib/lote";
 import { criarEpisodio, criarObra, criarVersao, gravarPaginas, obterVersaoPublicada, publicarPrimeiraVersao } from "@/lib/db/repositorio";
 import type { PaginaEntrada } from "@/lib/db/tipos";
 import { bancoTemporario, pagina } from "../db/apoio";
@@ -56,6 +57,25 @@ describe("tipoDaImagem", () => {
   it.each(["app.db", "a/b.svg", "a/b.html", "a/b.png.tmp", "semextensao", "a/b."])("%s não é imagem servível", (chave) =>
     expect(tipoDaImagem(chave)).toBeNull(),
   );
+
+  // Propriedades herdadas de Object.prototype não são tipos de imagem (a tabela não pode ser um objeto literal cru).
+  it.each(["a/b.constructor", "a/b.__proto__", "a/b.toString", "a/b.hasOwnProperty", "a/b.valueOf", "a/b.CONSTRUCTOR"])(
+    "%s não é imagem servível",
+    (chave) => expect(tipoDaImagem(chave)).toBeNull(),
+  );
+});
+
+describe("LANG_DO_IDIOMA", () => {
+  it.each([
+    ["PORT", "pt"],
+    ["ENG", "en"],
+    ["ESP", "es"],
+    ["ZHO", "zh"],
+  ] as const)("%s → lang=%s", (idioma, lang) => expect(LANG_DO_IDIOMA[idioma]).toBe(lang));
+
+  it("cobre todos os idiomas aceitos, sem sobra", () => {
+    expect(Object.keys(LANG_DO_IDIOMA).sort()).toEqual([...IDIOMAS].sort());
+  });
 });
 
 describe("urlDoArquivo", () => {

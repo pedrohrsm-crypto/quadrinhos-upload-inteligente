@@ -161,7 +161,7 @@ Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de de
 gráfica). O script rodou várias vezes no dia e os valores oscilam, então vão como intervalo:
 
 - **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **65 a 79 ms**
-  (mediana de 10 amostras por rodada, 6 rodadas).
+  (mediana de 10 amostras por rodada, 7 rodadas).
 - **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 a 1,8 s** do
   clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação.
 - **Suíte:** 323 testes de unidade e 21 de ponta a ponta, todos verdes.

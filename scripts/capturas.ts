@@ -105,6 +105,57 @@ async function aguardarImagens(page: Page, minimo = 0): Promise<void> {
   }, minimo);
 }
 
+/**
+ * GUARDA das camadas de balões na comparação da moderação (2ª ocorrência de print sem balões: `aguardarImagens`
+ * com mínimo bastava só com as artes). Antes de cada captura da decisão:
+ *  - conta as artes na viewport (publicada e revisão, 2 por página visível) e exige, EXATAMENTE, o mesmo número de
+ *    imagens "Balões em …" na viewport (cada miniatura com idioma tem uma camada por cima da arte);
+ *  - exige pelo menos 2 artes (uma página visível, dos dois lados), para 0 = 0 não passar;
+ *  - exige `complete && naturalWidth > 0` e `decode()` de arte e camada.
+ * Se a contagem não fechar no prazo, LANÇA erro: o script termina com código diferente de 0 e nenhum print sai.
+ */
+export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000): Promise<{ artes: number; camadas: number }> {
+  // Sem `const f = () =>` dentro do `evaluate`: o tsx injeta um helper `__name` que não existe no navegador.
+  const medir = () =>
+    page.evaluate(() => {
+      const visiveis = Array.from(document.images).filter((i) => {
+        const r = i.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+      });
+      const camadas = visiveis.filter((i) => /^Balões em /.test(i.alt));
+      const artes = visiveis.filter((i) => /^(Versão publicada|Revisão), página \d+/.test(i.alt));
+      return {
+        artes: artes.length,
+        camadas: camadas.length,
+        carregadas: [...artes, ...camadas].every((i) => i.complete && i.naturalWidth > 0),
+      };
+    });
+  const limite = Date.now() + prazoMs;
+  let m = await medir();
+  while (Date.now() < limite && !(m.artes >= 2 && m.camadas === m.artes && m.carregadas)) {
+    await pausa(150);
+    m = await medir();
+  }
+  if (!(m.artes >= 2 && m.camadas === m.artes && m.carregadas)) {
+    throw new Error(
+      `Comparação sem as camadas de balões a tempo: ${m.artes} artes e ${m.camadas} camadas "Balões em …" na viewport ` +
+        `(esperado: camadas = artes ≥ 2), todas carregadas: ${m.carregadas}.`,
+    );
+  }
+  // Decodifica de verdade (carregada ≠ pronta para pintar).
+  await page.evaluate(async () => {
+    await Promise.all(
+      Array.from(document.images)
+        .filter((i) => {
+          const r = i.getBoundingClientRect();
+          return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+        })
+        .map((i) => i.decode()),
+    );
+  });
+  return { artes: m.artes, camadas: m.camadas };
+}
+
 async function episodioPorTitulo(page: Page, titulo: string): Promise<number> {
   await page.goto("/ler");
   const link = page.getByRole("list", { name: "Episódios publicados" }).getByRole("link").filter({ hasText: titulo }).first();
@@ -195,7 +246,7 @@ async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
       await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
       await page.getByRole("button", { name: "Aprovar e publicar" }).waitFor();
       await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
-      await aguardarImagens(page, 2); // arte e balões da primeira página, já visíveis
+      await exigirCamadasDaComparacao(page); // falha o script se faltar balão em qualquer lado
     });
     await ctx.close();
   }
@@ -285,8 +336,13 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   await pausa(1400);
   await page.getByRole("listitem").filter({ hasText: "Episódio 2: Maré de areia" }).getByRole("link", { name: /Revisar versão/ }).click();
   await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
-  await aguardarImagens(page, 2);
-  await pausa(2200);
+  await exigirCamadasDaComparacao(page);
+  await pausa(2000);
+  // Rola até a página 2, a que o autor recolori, para a diferença aparecer antes de aprovar.
+  await page.getByRole("heading", { name: /^Página 2/ }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 120);
+  await exigirCamadasDaComparacao(page);
+  await pausa(2400);
   await page.getByRole("button", { name: "Aprovar e publicar" }).click();
   await page.getByRole("status").filter({ hasText: /Episódio 2 aprovada/ }).waitFor();
   await pausa(1800);

@@ -1,6 +1,6 @@
+import { estimarPaineisMinimos } from "@/lib/paineis/estimativa";
 import { interpretarNome } from "./nomes";
 import {
-  ALTURA_MAXIMA_PAINEL,
   EXTENSAO_BALAO,
   IDIOMAS,
   LARGURA_MAXIMA,
@@ -38,8 +38,15 @@ function lista(nomes: string[]): string {
   return nomes.map((n) => `"${n}"`).join(", ");
 }
 
+/** Medida finita ou `undefined`: `NaN` e infinito contam como dimensão desconhecida. */
+function medida(v: number | undefined): number | undefined {
+  return v !== undefined && Number.isFinite(v) ? v : undefined;
+}
+const larguraDe = (a: ArquivoLote) => medida(a.largura);
+const alturaDe = (a: ArquivoLote) => medida(a.altura);
+
 function dimensoes(a: ArquivoLote): string {
-  return `${a.largura}×${a.altura} px`;
+  return `${larguraDe(a)}×${alturaDe(a)} px`;
 }
 
 function agrupar<T>(itens: T[], chave: (item: T) => string | number): Map<string | number, T[]> {
@@ -110,9 +117,9 @@ export function preconferir(arquivos: ArquivoLote[]): ResultadoPreconferencia {
     }
   }
 
-  // Numeração: buracos entre 1 e a maior página de arte
+  // Numeração: buracos entre 1 e o maior número enviado (arte ou balão)
   if (paginasComArte.length > 0) {
-    const maior = paginasComArte[paginasComArte.length - 1]!;
+    const maior = Math.max(...paginasComArte, ...baloes.map((b) => b.pagina));
     const presentes = new Set(paginasComArte);
     const havia = `há ${faixas(paginasComArte)}`;
     let p = 1;
@@ -144,9 +151,9 @@ export function preconferir(arquivos: ArquivoLote[]): ResultadoPreconferencia {
     }
     if (
       arte &&
-      b.arq.largura !== undefined && b.arq.altura !== undefined &&
-      arte.largura !== undefined && arte.altura !== undefined &&
-      (b.arq.largura !== arte.largura || b.arq.altura !== arte.altura)
+      larguraDe(b.arq) !== undefined && alturaDe(b.arq) !== undefined &&
+      larguraDe(arte) !== undefined && alturaDe(arte) !== undefined &&
+      (larguraDe(b.arq) !== larguraDe(arte) || alturaDe(b.arq) !== alturaDe(arte))
     ) {
       achados.push(
         achado(
@@ -162,19 +169,20 @@ export function preconferir(arquivos: ArquivoLote[]): ResultadoPreconferencia {
   // Largura das artes
   for (const pagina of paginasComArte) {
     const arte = artePrincipal.get(pagina)!;
-    if (arte.largura !== undefined && (arte.largura < LARGURA_MINIMA || arte.largura > LARGURA_MAXIMA)) {
+    const largura = larguraDe(arte);
+    if (largura !== undefined && (largura < LARGURA_MINIMA || largura > LARGURA_MAXIMA)) {
       achados.push(
         achado(
           "LARGURA_FORA",
-          `A arte da página ${pagina} tem ${arte.largura} px de largura; o aceito é de ${LARGURA_MINIMA} a ${LARGURA_MAXIMA} px.`,
+          `A arte da página ${pagina} tem ${largura} px de largura; o aceito é de ${LARGURA_MINIMA} a ${LARGURA_MAXIMA} px.`,
           [arte.nome],
           pagina,
         ),
       );
     }
   }
-  const comLargura = paginasComArte.filter((p) => artePrincipal.get(p)!.largura !== undefined);
-  const porLargura = agrupar(comLargura, (p) => artePrincipal.get(p)!.largura!);
+  const comLargura = paginasComArte.filter((p) => larguraDe(artePrincipal.get(p)!) !== undefined);
+  const porLargura = agrupar(comLargura, (p) => larguraDe(artePrincipal.get(p)!)!);
   if (porLargura.size > 1) {
     const partes = [...porLargura.entries()].map(([l, ps]) => `${l} px (${ps.length === 1 ? "página" : "páginas"} ${faixas(ps)})`);
     achados.push(
@@ -212,13 +220,14 @@ export function preconferir(arquivos: ArquivoLote[]): ResultadoPreconferencia {
       if (b) baloesDaPagina[idioma] = b;
     }
     const plano: PaginaPlanejada = { pagina, arte, baloes: baloesDaPagina };
-    if (arte.altura !== undefined) {
-      plano.paineis = Math.max(1, Math.ceil(arte.altura / ALTURA_MAXIMA_PAINEL));
-      if (arte.altura > ALTURA_MAXIMA_PAINEL) {
+    const altura = alturaDe(arte);
+    if (altura !== undefined) {
+      plano.paineis = estimarPaineisMinimos(altura);
+      if (plano.paineis > 1) {
         achados.push(
           achado(
             "SERA_CORTADA",
-            `A página ${pagina} tem ${arte.altura} px de altura e será cortada em ${plano.paineis} painéis.`,
+            `A página ${pagina} tem ${altura} px de altura e será cortada em pelo menos ${plano.paineis} painéis.`,
             [arte.nome],
             pagina,
           ),

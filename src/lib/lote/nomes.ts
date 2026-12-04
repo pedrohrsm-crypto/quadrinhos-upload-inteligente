@@ -1,9 +1,17 @@
-import { EXTENSOES_ACEITAS, IDIOMAS, type Idioma, type NomeInterpretado } from "./tipos";
+import { EXTENSOES_ACEITAS, IDIOMAS, ehIdioma, type NomeInterpretado } from "./tipos";
 
 /** Só o último componente do caminho: o nome do arquivo nunca vira caminho. */
 function basename(nome: string): string {
   const partes = nome.split(/[\\/]/);
   return partes[partes.length - 1] ?? "";
+}
+
+/** Capa = `capa` ou `cover` como palavra inteira: separada por início/fim, `_`, `-`, `.` ou espaço. */
+const PALAVRA_CAPA = /(?:^|[_\-. ])(?:capa|cover)(?:$|[_\-. ])/;
+
+/** [".png", ".jpg", ".jpeg", ".webp"] → ".png, .jpg, .jpeg ou .webp". */
+function listaComOu(itens: string[]): string {
+  return itens.length < 2 ? itens.join("") : `${itens.slice(0, -1).join(", ")} ou ${itens[itens.length - 1]}`;
 }
 
 function invalido(extensao: string, codigo: "EXTENSAO_INVALIDA" | "NOME_ILEGIVEL", motivo: string): NomeInterpretado {
@@ -19,20 +27,20 @@ export function interpretarNome(nome: string): NomeInterpretado {
 
   if (!(EXTENSOES_ACEITAS as readonly string[]).includes(extensao)) {
     const mostrada = extensao === "" ? "sem extensão" : `.${extensao}`;
-    return invalido(extensao, "EXTENSAO_INVALIDA", `Extensão não aceita (${mostrada}); use .png, .jpg, .jpeg ou .webp.`);
+    return invalido(extensao, "EXTENSAO_INVALIDA", `Extensão não aceita (${mostrada}); use ${listaComOu(EXTENSOES_ACEITAS.map((e) => `.${e}`))}.`);
   }
 
-  if (radical.includes("capa") || radical.includes("cover")) {
+  if (PALAVRA_CAPA.test(radical)) {
     return { tipo: "capa", extensao };
   }
 
   let resto = radical;
-  let idioma: Idioma | undefined;
+  let idioma: NomeInterpretado["idioma"];
   const sufixo = /_([a-z]{3,4})$/.exec(radical);
   if (sufixo) {
     const candidato = sufixo[1]!.toUpperCase();
-    if ((IDIOMAS as readonly string[]).includes(candidato)) {
-      idioma = candidato as Idioma;
+    if (ehIdioma(candidato)) {
+      idioma = candidato;
       resto = radical.slice(0, sufixo.index);
     } else if (/\d/.test(radical.slice(0, sufixo.index))) {
       return invalido(

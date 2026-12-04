@@ -55,6 +55,8 @@ Há ainda a lista de obras em 360 px e no tema escuro, e a pré-conferência nos
 
 ## Como rodar
 
+Demonstração online: <!-- LINK-DA-DEMO: o PM põe aqui a URL do deploy --> (somente leitura: mostra todas as telas com os dados do seed; para enviar episódios, rode localmente).
+
 Precisa de Node 22 ou superior.
 
 ```bash
@@ -81,13 +83,13 @@ de arquivos adivinhar a leitura.
 
 ## Portões de qualidade
 
-Quatro comandos, rodados separados. Medidos em 04/12/2026, na árvore `f58dbdf` mais esta frente:
+Quatro comandos, rodados separados. Medidos em 04/12/2026, na árvore `a5f0b12` mais esta frente:
 
 ```bash
 npm run lint        # exit 0 e saída vazia
 npm run typecheck   # exit 0, TypeScript estrito
-npm test            # 323 testes de unidade (Vitest), 24 arquivos
-npm run e2e         # 21 testes de ponta a ponta (Playwright), contra o build de produção com seed
+npm test            # 342 testes de unidade (Vitest), 27 arquivos
+npm run e2e         # 27 testes de ponta a ponta (Playwright), contra o build de produção com seed e o build da demo somente leitura
 ```
 
 O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pull request.
@@ -149,6 +151,15 @@ moderador com um clique. O cookie é `httpOnly` e a guarda vale no servidor (API
 Não é segurança: é uma demonstração de que a regra existe. *Versão completa:* login real, contas e permissões
 por obra.
 
+**Demonstração pública somente leitura (falha fechada).**
+*Porquê:* uma demo aberta com o envio ligado deixaria qualquer pessoa encher o disco com sessões de upload
+(o risco #19) e alterar os dados. Por isso o modo demo desliga toda gravação: as rotas de API que gravam
+respondem 403 na borda, a ação de moderação recusa com a mesma mensagem e o banco abre `readonly`. Falha fechada: `npm run build:demo` exige
+`DEMO_SOMENTE_LEITURA=1` no ambiente, congela o modo no código do servidor e grava um marcador na pasta de
+dados; quem abrir essa pasta fica só em leitura, mesmo que a execução esqueça a variável. Os dados vêm do mesmo
+seed, gerado no build e levado ao pacote do servidor. *Versão completa:* demo com dados isolados por visitante e
+envio ligado, depois de expirar e limitar as sessões de upload.
+
 **Testes (Vitest e Playwright) e CI.**
 *Porquê:* a regra de negócio é testada em unidade (nomes, pré-conferência, corte, publicação, moderação,
 banco); os fluxos que dependem de navegador e do servidor de produção são testados de ponta a ponta,
@@ -161,10 +172,10 @@ Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de de
 gráfica). O script rodou várias vezes no dia e os valores oscilam, então vão como intervalo:
 
 - **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **65 a 79 ms**
-  (mediana de 10 amostras por rodada, 7 rodadas).
+  (mediana de 10 amostras por rodada, 8 rodadas).
 - **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 a 1,8 s** do
   clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação.
-- **Suíte:** 323 testes de unidade e 21 de ponta a ponta, todos verdes.
+- **Suíte:** 342 testes de unidade e 27 de ponta a ponta, todos verdes.
 
 São medidas de uma máquina, não uma promessa de desempenho; servem para dar ordem de grandeza.
 

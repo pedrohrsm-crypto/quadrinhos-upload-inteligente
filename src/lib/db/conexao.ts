@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { databaseFile } from "../config";
+import { databaseFile, demoSomenteLeitura } from "../config";
 
 export type BancoDeDados = Database.Database;
 
@@ -33,13 +33,33 @@ export function abrirBanco(arquivo: string = databaseFile()): BancoDeDados {
   }
 }
 
+/**
+ * Abre o banco da demonstração só para leitura (issue #28): o arquivo tem de existir (gerado no build por
+ * `scripts/demo-build.ts`, já em `journal_mode = DELETE`), nada de WAL nem de schema, e `query_only` como
+ * segunda trava. Funciona em disco sem escrita (Vercel).
+ */
+export function abrirBancoSomenteLeitura(arquivo: string = databaseFile()): BancoDeDados {
+  const db = new Database(arquivo, { readonly: true, fileMustExist: true });
+  try {
+    db.pragma("query_only = ON");
+    db.pragma("foreign_keys = ON");
+    if (!db.readonly || db.pragma("query_only", { simple: true }) !== 1) {
+      throw new Error("SQLite não abriu o banco da demonstração só para leitura");
+    }
+    return db;
+  } catch (erro) {
+    db.close();
+    throw erro;
+  }
+}
+
 // Uma conexão por processo; guardada no globalThis para sobreviver ao recarregamento do `next dev`.
 const global = globalThis as typeof globalThis & { __bancoQuadrinhos?: BancoDeDados };
 
-/** Conexão compartilhada do processo, aberta em `databaseFile()` na primeira chamada. */
+/** Conexão compartilhada do processo, aberta em `databaseFile()` na primeira chamada (só leitura no modo demo). */
 export function obterBanco(): BancoDeDados {
   if (!global.__bancoQuadrinhos || !global.__bancoQuadrinhos.open) {
-    global.__bancoQuadrinhos = abrirBanco();
+    global.__bancoQuadrinhos = demoSomenteLeitura() ? abrirBancoSomenteLeitura() : abrirBanco();
   }
   return global.__bancoQuadrinhos;
 }

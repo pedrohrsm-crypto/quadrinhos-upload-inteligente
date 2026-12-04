@@ -1,3 +1,4 @@
+import { bloquearSeDemo } from "@/lib/demo";
 import { CABECALHO_OFFSET, json, lerCorpoLimitado, respostaDeErro, semCorpo } from "@/lib/upload/http";
 import { TAMANHO_PEDACO } from "@/lib/upload/limites";
 import { criarServicoUploads } from "@/lib/upload/sessoes";
@@ -37,6 +38,8 @@ export async function GET(_req: Request, { params }: Contexto): Promise<Response
  * último pedaço → `200 { uploadId, chave, largura, altura, formato }`; offset errado → `409` com o offset certo.
  */
 export async function PATCH(req: Request, { params }: Contexto): Promise<Response> {
+  const demo = bloquearSeDemo();
+  if (demo) return demo;
   try {
     const { id } = await params;
     const servico = criarServicoUploads();

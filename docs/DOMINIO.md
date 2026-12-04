@@ -11,7 +11,7 @@ A camada de balões é um PNG transparente do mesmo tamanho da arte, sobreposto 
 | `001.png`, `p001.jpg`, `ep01_001.webp` | arte da página 1 (o número é o **último** grupo de 1 a 4 dígitos antes do sufixo de idioma) |
 | `001_PORT.png` | balões da página 1 em português |
 | `001_ENG.png`, `001_ESP.png`, `001_ZHO.png` | balões em inglês, espanhol e chinês |
-| `capa.png`, `ep01_capa.jpg`, `cover.png` | capa do episódio (contém `capa` ou `cover`) |
+| `capa.png`, `ep01_capa.jpg`, `cover.png` | capa do episódio (`capa` ou `cover` como **palavra inteira**: separada por início/fim, `_`, `-`, `.` ou espaço; `escapada_001.png` não é capa) |
 
 - Comparação sem diferenciar maiúsculas; o sufixo de idioma vem logo antes da extensão.
 - Idiomas aceitos: `PORT`, `ENG`, `ESP`, `ZHO` (exibidos como Português, English, Español, 中文).
@@ -32,7 +32,7 @@ A camada de balões é um PNG transparente do mesmo tamanho da arte, sobreposto 
 | `CAPA_DUPLICADA` | erro | mais de uma capa |
 | `CAPA_FALTANDO` | alerta | nenhuma capa |
 | `IDIOMA_INCOMPLETO` | alerta | idioma presente em algumas páginas e ausente em outras |
-| `SERA_CORTADA` | info | arte com altura acima de 1280 px: vira N painéis |
+| `SERA_CORTADA` | info | arte com altura acima de 1280 px: vira **pelo menos** `ceil(altura/1280)` painéis (a sarjeta pode gerar mais; a regra mora em `estimarPaineisMinimos`, `src/lib/paineis`) |
 
 Erro bloqueia a publicação; alerta e info não.
 

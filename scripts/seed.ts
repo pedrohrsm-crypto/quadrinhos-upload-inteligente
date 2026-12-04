@@ -5,7 +5,7 @@
  * Imagens: SVG desenhado aqui → PNG com `sharp`, gravado em `storageDir()/seed/...`;
  * o banco guarda o caminho relativo a `storageDir()`.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
@@ -21,6 +21,7 @@ import {
   recusarVersao,
 } from "../src/lib/db/repositorio";
 import type { CamadasPorIdioma, Idioma, PaginaEntrada, PainelEntrada } from "../src/lib/db/tipos";
+import { cortarPagina } from "../src/lib/paineis";
 
 const LARGURA = 800;
 const MARGEM = 40;
@@ -152,10 +153,17 @@ function svgDaCapa(titulo: string, subtitulo: string, variante: number): string 
 </svg>`;
 }
 
-async function gravarPng(raiz: string, relativo: string, svg: string): Promise<void> {
+function gravarArquivo(raiz: string, relativo: string, conteudo: Buffer): void {
   const destino = path.join(raiz, relativo);
   mkdirSync(path.dirname(destino), { recursive: true });
-  await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toFile(destino);
+  writeFileSync(destino, conteudo);
+}
+
+/** Desenha o SVG em PNG, grava em `raiz/relativo` e devolve os bytes (o corte reaproveita). */
+async function gravarPng(raiz: string, relativo: string, svg: string): Promise<Buffer> {
+  const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
+  gravarArquivo(raiz, relativo, png);
+  return png;
 }
 
 // ---------- roteiro do seed ----------
@@ -164,6 +172,30 @@ interface PaginaGerada {
   desenho: PaginaDesenhada;
   arte: string;
   camadas: CamadasPorIdioma;
+  /** Painéis já cortados (`cortarPagina`) e gravados em `.../paineis/`. */
+  paineis: PainelEntrada[];
+}
+
+/** Corta a página com o corte real (altura máxima 1280 px, sarjeta) e grava cada painel e suas camadas. */
+async function cortarEGravar(
+  raiz: string,
+  pasta: string,
+  nome: string,
+  arte: Buffer,
+  camadas: Partial<Record<Idioma, Buffer>>,
+): Promise<PainelEntrada[]> {
+  const { cortes, paineis } = await cortarPagina({ arte, camadas });
+  return paineis.map((painel, i): PainelEntrada => {
+    const base = `${pasta}/${nome}_${painel.ordem}`;
+    gravarArquivo(raiz, `${base}.webp`, painel.arte);
+    const camadasDoPainel: CamadasPorIdioma = {};
+    for (const idioma of Object.keys(painel.camadas) as Idioma[]) {
+      camadasDoPainel[idioma] = `${base}_${idioma}.png`;
+      gravarArquivo(raiz, camadasDoPainel[idioma], painel.camadas[idioma] as Buffer);
+    }
+    const corte = cortes[i] as { y: number; altura: number };
+    return { ordem: painel.ordem, yInicio: corte.y, altura: corte.altura, arteCaminho: `${base}.webp`, camadas: camadasDoPainel };
+  });
 }
 
 /** Desenha as páginas e devolve os caminhos relativos. Arquivos seguem a convenção de docs/DOMINIO.md. */
@@ -178,21 +210,17 @@ async function gerarPaginas(
   for (const desenho of desenhos) {
     const nome = String(desenho.numero).padStart(3, "0");
     const arte = `${pasta}/${nome}.png`;
-    await gravarPng(raiz, arte, svgDaArte(desenho, variante));
+    const arteBytes = await gravarPng(raiz, arte, svgDaArte(desenho, variante));
     const camadas: CamadasPorIdioma = {};
+    const camadasBytes: Partial<Record<Idioma, Buffer>> = {};
     for (const idioma of idiomas) {
       camadas[idioma] = `${pasta}/${nome}_${idioma}.png`;
-      await gravarPng(raiz, camadas[idioma], svgDaCamada(desenho, idioma));
+      camadasBytes[idioma] = await gravarPng(raiz, camadas[idioma], svgDaCamada(desenho, idioma));
     }
-    geradas.push({ desenho, arte, camadas });
+    const paineis = await cortarEGravar(raiz, `${pasta}/paineis`, nome, arteBytes, camadasBytes);
+    geradas.push({ desenho, arte, camadas, paineis });
   }
   return geradas;
-}
-
-/** Ponto único onde o seed decide os painéis de uma página. */
-function paineisDaPagina(p: PaginaGerada): PainelEntrada[] {
-  // TODO corte-em-paineis: trocar pela função da frente de corte (altura máxima 1280 px, corte na sarjeta).
-  return [{ ordem: 1, yInicio: 0, altura: p.desenho.altura, arteCaminho: p.arte, camadas: { ...p.camadas } }];
 }
 
 function paraEntrada(p: PaginaGerada): PaginaEntrada {
@@ -202,7 +230,7 @@ function paraEntrada(p: PaginaGerada): PaginaEntrada {
     largura: LARGURA,
     altura: p.desenho.altura,
     camadas: { ...p.camadas },
-    paineis: paineisDaPagina(p),
+    paineis: p.paineis,
   };
 }
 
@@ -248,7 +276,12 @@ async function prepararObras(raiz: string): Promise<PlanoDeObra[]> {
           if (p.numero !== 6) return p;
           const camadas: CamadasPorIdioma = { ...p.camadas };
           delete camadas.ENG;
-          return { ...p, camadas, paineis: p.paineis.map((pn) => ({ ...pn, camadas })) };
+          const paineis = p.paineis.map((pn) => {
+            const camadasDoPainel: CamadasPorIdioma = { ...pn.camadas };
+            delete camadasDoPainel.ENG;
+            return { ...pn, camadas: camadasDoPainel };
+          });
+          return { ...p, camadas, paineis };
         });
         gravarPaginas(db, v2, { paginas: semIngles, capaCaminho: capaFarois });
         enviarRevisao(db, v2);

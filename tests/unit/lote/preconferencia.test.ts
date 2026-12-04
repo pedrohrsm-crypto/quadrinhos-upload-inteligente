@@ -44,7 +44,7 @@ describe("preconferir — lote válido", () => {
 
 describe("preconferir — a tabela de códigos", () => {
   it("o conjunto de códigos e os níveis seguem docs/DOMINIO.md", () => {
-    expect(CODIGOS.sort()).toEqual(
+    expect([...CODIGOS].sort()).toEqual(
       [
         "BALAO_FORMATO", "BALAO_SEM_PAGINA", "CAPA_DUPLICADA", "CAPA_FALTANDO", "DIMENSAO_BALAO",
         "EXTENSAO_INVALIDA", "IDIOMA_INCOMPLETO", "LARGURAS_DIFERENTES", "LARGURA_FORA",
@@ -54,6 +54,11 @@ describe("preconferir — a tabela de códigos", () => {
     expect(NIVEL_POR_CODIGO.CAPA_FALTANDO).toBe("alerta");
     expect(NIVEL_POR_CODIGO.SERA_CORTADA).toBe("info");
     expect(NIVEL_POR_CODIGO.LARGURA_FORA).toBe("erro");
+  });
+
+  it("ler os códigos não embaralha a constante (ordem de NIVEL_POR_CODIGO)", () => {
+    expect(CODIGOS).toEqual(Object.keys(NIVEL_POR_CODIGO));
+    expect(CODIGOS[0]).toBe("EXTENSAO_INVALIDA");
   });
 
   it("EXTENSAO_INVALIDA", () => {
@@ -169,10 +174,68 @@ describe("preconferir — a tabela de códigos", () => {
     const cortes = r.achados.filter((a) => a.codigo === "SERA_CORTADA");
     expect(cortes.map((c) => c.pagina)).toEqual([1, 2, 3]);
     expect(r.paginas.map((p) => p.paineis)).toEqual([2, 2, 3, 1]);
-    expect(cortes[2]!.mensagem).toContain("3 painéis");
+    expect(cortes[2]!.mensagem).toContain("pelo menos 3 painéis");
     expect(cortes[0]!.nivel).toBe("info");
     expect(r.podePublicar).toBe(true);
     expect(codigos(loteValido(2))).not.toContain("SERA_CORTADA");
+  });
+});
+
+describe("preconferir — costuras do núcleo", () => {
+  it("NUMERACAO_FALTANDO vai até o maior número entre artes e balões", () => {
+    const r = preconferir([capa, pag(1), pag(2), bal(5, "PORT")]);
+    const falta = r.achados.filter((a) => a.codigo === "NUMERACAO_FALTANDO");
+    expect(falta).toHaveLength(1);
+    expect(falta[0]).toMatchObject({ pagina: 3, nivel: "erro" });
+    expect(falta[0]!.mensagem).toContain("Faltam as páginas 3–5");
+    expect(r.achados.map((a) => a.codigo)).toContain("BALAO_SEM_PAGINA");
+    expect(r.podePublicar).toBe(false);
+  });
+
+  it("NUMERACAO_FALTANDO: balão dentro do intervalo das artes não muda nada", () => {
+    expect(codigos([capa, pag(1), pag(2), bal(2, "PORT")])).not.toContain("NUMERACAO_FALTANDO");
+  });
+
+  it.each([
+    ["NaN", Number.NaN],
+    ["Infinity", Number.POSITIVE_INFINITY],
+    ["-Infinity", Number.NEGATIVE_INFINITY],
+  ])("largura %s = dimensão desconhecida: sem LARGURA_FORA nem LARGURAS_DIFERENTES", (_nome, valor) => {
+    const r = preconferir([capa, pag(1, { largura: valor }), pag(2)]);
+    const cods = r.achados.map((a) => a.codigo);
+    expect(cods).not.toContain("LARGURA_FORA");
+    expect(cods).not.toContain("LARGURAS_DIFERENTES");
+    expect(r.podePublicar).toBe(true);
+  });
+
+  it("altura NaN = dimensão desconhecida: sem SERA_CORTADA e sem número de painéis", () => {
+    const r = preconferir([capa, pag(1, { altura: Number.NaN }), pag(2, { altura: Number.POSITIVE_INFINITY })]);
+    expect(r.achados.map((a) => a.codigo)).not.toContain("SERA_CORTADA");
+    expect(r.paginas.map((p) => p.paineis)).toEqual([undefined, undefined]);
+  });
+
+  it("balão com dimensão NaN não gera DIMENSAO_BALAO (nem 'NaN×NaN' na mensagem)", () => {
+    const r = preconferir([capa, pag(1), bal(1, "PORT", { largura: Number.NaN }), bal(1, "ENG", { altura: Number.NaN })]);
+    expect(r.achados.map((a) => a.codigo)).not.toContain("DIMENSAO_BALAO");
+    // arte desconhecida também não compara
+    const r2 = preconferir([capa, pag(1, { altura: Number.NaN }), bal(1, "PORT")]);
+    expect(r2.achados.map((a) => a.codigo)).not.toContain("DIMENSAO_BALAO");
+    // e dimensão finita diferente continua sendo erro
+    expect(codigos([capa, pag(1), bal(1, "PORT", { altura: A + 1 })])).toContain("DIMENSAO_BALAO");
+  });
+
+  it("IDIOMA_INCOMPLETO: falta em uma única página → achado com `pagina`; em várias → sem `pagina`", () => {
+    const base = [capa, pag(1), pag(2), pag(3), bal(1, "ENG"), bal(3, "ENG")];
+    const uma = preconferir(base).achados.find((a) => a.codigo === "IDIOMA_INCOMPLETO")!;
+    expect(uma.pagina).toBe(2);
+    expect(uma.arquivos).toEqual(["002.png"]);
+    expect(uma.mensagem).toContain("na página 2");
+
+    const varias = preconferir([capa, pag(1), pag(2), pag(3), pag(4), bal(1, "ENG"), bal(4, "ENG")]).achados.find(
+      (a) => a.codigo === "IDIOMA_INCOMPLETO",
+    )!;
+    expect(varias.pagina).toBeUndefined();
+    expect(varias.mensagem).toContain("nas páginas 2–3");
   });
 });
 

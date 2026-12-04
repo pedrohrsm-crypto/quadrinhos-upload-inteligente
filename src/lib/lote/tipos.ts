@@ -3,6 +3,10 @@
 export const IDIOMAS = ["PORT", "ENG", "ESP", "ZHO"] as const;
 export type Idioma = (typeof IDIOMAS)[number];
 
+export function ehIdioma(valor: string): valor is Idioma {
+  return (IDIOMAS as readonly string[]).includes(valor);
+}
+
 export const ROTULO_IDIOMA: Record<Idioma, string> = {
   PORT: "Português",
   ENG: "English",
@@ -71,7 +75,7 @@ export interface PaginaPlanejada {
   pagina: number;
   arte: ArquivoLote;
   baloes: Partial<Record<Idioma, ArquivoLote>>;
-  /** Quantidade de painéis em que a arte será cortada (1 = sem corte). Só se a altura é conhecida. */
+  /** Quantidade MÍNIMA de painéis da arte (1 = sem corte); o corte com sarjeta pode gerar mais. Só se a altura é conhecida. */
   paineis?: number;
 }
 

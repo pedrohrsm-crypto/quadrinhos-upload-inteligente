@@ -1,19 +1,23 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import type { Idioma } from "@/lib/lote";
-import { cortarPagina, planejarCortes } from "@/lib/paineis";
+import { cortarPagina, estimarPaineisMinimos, planejarCortes } from "@/lib/paineis";
 
 const L = 800;
 
-/** Página sintética: linhas com ruído determinístico (desenho) e faixas brancas uniformes (sarjetas). */
-async function pagina(altura: number, sarjetas: [number, number][] = []): Promise<Buffer> {
+/**
+ * Página sintética: linhas com ruído determinístico (desenho) e faixas uniformes (sarjetas).
+ * Sem `variacao`, a sarjeta é branca; com ela, as colunas pares valem 120 e as ímpares 120 + `variacao`
+ * (variação de luminância da linha = `variacao`).
+ */
+async function pagina(altura: number, sarjetas: [number, number][] = [], variacao?: number): Promise<Buffer> {
   const dados = Buffer.alloc(L * altura * 3);
   let s = 12345;
   for (let y = 0; y < altura; y++) {
     const sarjeta = sarjetas.some(([ini, fim]) => y >= ini && y < fim);
     for (let x = 0; x < L; x++) {
       s = (s * 1103515245 + 12345) & 0x7fffffff;
-      const v = sarjeta ? 255 : s % 200;
+      const v = sarjeta ? (variacao === undefined ? 255 : 120 + (x % 2) * variacao) : s % 200;
       const o = (y * L + x) * 3;
       dados[o] = dados[o + 1] = dados[o + 2] = v;
     }
@@ -90,6 +94,19 @@ describe("planejarCortes", () => {
     expect(justa[0]?.altura).toBe(1104);
   });
 
+  it("limiar da sarjeta: linha com variação 8 é uniforme (aceita); com 9 não é (recusada)", async () => {
+    const oito = await planejarCortes(await pagina(2000, [[1090, 1110]], 8));
+    expect(oito[0]?.altura).toBe(1100);
+    const nove = await planejarCortes(await pagina(2000, [[1090, 1110]], 9));
+    expect(nove[0]?.altura).toBe(1280);
+  });
+
+  it("sarjeta de comprimento ímpar (1100–1108, 9 linhas) corta em 1104, arredondando para baixo", async () => {
+    const cortes = await planejarCortes(await pagina(2000, [[1100, 1109]]));
+    expect(cortes[0]).toEqual({ y: 0, altura: 1104 });
+    ehParticao(cortes, 2000);
+  });
+
   it("ignora sarjeta fora da janela dos últimos 25% (antes de 960)", async () => {
     const cortes = await planejarCortes(await pagina(2000, [[800, 830]]));
     expect(cortes[0]?.altura).toBe(1280);
@@ -116,6 +133,15 @@ describe("planejarCortes", () => {
   });
 });
 
+describe("corte real × estimativa mínima", () => {
+  it("2560 px com sarjeta em 1090–1110: estimativa 2, corte real 3 (a estimativa é piso)", async () => {
+    const cortes = await planejarCortes(await pagina(2560, [[1090, 1110]]));
+    expect(estimarPaineisMinimos(2560)).toBe(2);
+    expect(cortes.map((c) => c.altura)).toEqual([1100, 1280, 180]);
+    expect(cortes.length).toBeGreaterThan(estimarPaineisMinimos(2560));
+  });
+});
+
 describe("cortarPagina", () => {
   const idiomas: Idioma[] = ["PORT", "ENG"];
 
@@ -126,6 +152,13 @@ describe("cortarPagina", () => {
     expect(r.cortes.map((c) => c.altura)).toEqual([1100, 1200, 700]);
     expect(soma(r.cortes)).toBe(3000);
     expect(r.paineis.map((p) => p.ordem)).toEqual([1, 2, 3]);
+    // cada camada é a do SEU idioma: o tom de um pixel opaco (balão de 1000–1009, x 100–139) denuncia a troca
+    const tons: Record<string, number> = { PORT: 10, ENG: 90 };
+    for (const idioma of idiomas) {
+      const { data, info } = await sharp(r.paineis[0]!.camadas[idioma]!).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const o = (1005 * info.width + 110) * info.channels;
+      expect([data[o], data[o + 3]]).toEqual([tons[idioma], 255]);
+    }
     for (const [i, p] of r.paineis.entries()) {
       const corte = r.cortes[i]!;
       const ma = await sharp(p.arte).metadata();

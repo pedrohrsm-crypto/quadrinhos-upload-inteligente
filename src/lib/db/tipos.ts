@@ -4,20 +4,13 @@
  * As transições de estado moram em `repositorio.ts`; aqui ficam só os vocabulários e a regra da justificativa.
  */
 
-/** Idiomas aceitos nas camadas de balões, na ordem de exibição. */
-export const IDIOMAS = ["PORT", "ENG", "ESP", "ZHO"] as const;
-export type Idioma = (typeof IDIOMAS)[number];
+import { ROTULO_IDIOMA, type Idioma } from "../lote/tipos";
 
-export const NOME_DO_IDIOMA: Record<Idioma, string> = {
-  PORT: "Português",
-  ENG: "English",
-  ESP: "Español",
-  ZHO: "中文",
-};
+// Casa única dos idiomas: `src/lib/lote/tipos.ts`. Reexportados aqui para quem já importa do banco.
+export { IDIOMAS, ehIdioma, type Idioma } from "../lote/tipos";
 
-export function ehIdioma(valor: string): valor is Idioma {
-  return (IDIOMAS as readonly string[]).includes(valor);
-}
+/** Nome de exibição de cada idioma (mesma tabela do lote). */
+export const NOME_DO_IDIOMA = ROTULO_IDIOMA;
 
 /** Estados de uma versão de episódio. */
 export const ESTADOS_VERSAO = [

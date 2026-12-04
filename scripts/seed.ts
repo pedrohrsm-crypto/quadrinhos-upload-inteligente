@@ -22,6 +22,7 @@ import {
 } from "../src/lib/db/repositorio";
 import type { CamadasPorIdioma, Idioma, PaginaEntrada, PainelEntrada } from "../src/lib/db/tipos";
 import { cortarPagina } from "../src/lib/paineis";
+import { paineisComCorte } from "../src/lib/publicacao/paineis-com-corte";
 
 const LARGURA = 800;
 const MARGEM = 40;
@@ -184,8 +185,8 @@ async function cortarEGravar(
   arte: Buffer,
   camadas: Partial<Record<Idioma, Buffer>>,
 ): Promise<PainelEntrada[]> {
-  const { cortes, paineis } = await cortarPagina({ arte, camadas });
-  return paineis.map((painel, i): PainelEntrada => {
+  const cortada = await cortarPagina({ arte, camadas });
+  return paineisComCorte(cortada).map(({ painel, corte }): PainelEntrada => {
     const base = `${pasta}/${nome}_${painel.ordem}`;
     gravarArquivo(raiz, `${base}.webp`, painel.arte);
     const camadasDoPainel: CamadasPorIdioma = {};
@@ -193,7 +194,6 @@ async function cortarEGravar(
       camadasDoPainel[idioma] = `${base}_${idioma}.png`;
       gravarArquivo(raiz, camadasDoPainel[idioma], painel.camadas[idioma] as Buffer);
     }
-    const corte = cortes[i] as { y: number; altura: number };
     return { ordem: painel.ordem, yInicio: corte.y, altura: corte.altura, arteCaminho: `${base}.webp`, camadas: camadasDoPainel };
   });
 }

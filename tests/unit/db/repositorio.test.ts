@@ -199,3 +199,55 @@ describe("leituras", () => {
     expect(obterVersaoPublicada(db, 9999)).toBeNull();
   });
 });
+
+describe("correções da revisão do PR #14", () => {
+  it("revisão mais velha que a versão publicada não entra na fila (revisão = N+1)", () => {
+    publicarPrimeiraVersao(db, versaoComPaginas()); // v1
+    const v2 = versaoComPaginas(); // rascunho esquecido
+    const v3 = versaoComPaginas();
+    enviarRevisao(db, v3);
+    aprovarVersao(db, v3); // publicada = v3
+    expect(() => enviarRevisao(db, v2)).toThrow(/não é mais nova que a publicada/);
+    expect(codigoDoErro(() => enviarRevisao(db, v2))).toBe("ESTADO_INVALIDO");
+    expect(estado(v2)).toBe("rascunho");
+    expect(listarFilaModeracao(db)).toEqual([]);
+    expect(obterVersaoPublicada(db, episodioId)?.versao.id).toBe(v3);
+
+    // A mais nova que a publicada continua entrando.
+    const v4 = versaoComPaginas();
+    enviarRevisao(db, v4);
+    expect(estado(v4)).toBe("em_moderacao");
+  });
+
+  it("caminho absoluto, com `..`, com barra invertida ou vazio é recusado em arte, painel, camada e capa", () => {
+    const v1 = criarVersao(db, { episodioId });
+    const ruins = ["/etc/passwd", "../fora.png", "teste/../../app.db", "teste\\..\\app.db", "C:/x.png", "teste//x.png", ""];
+    for (const ruim of ruins) {
+      const naArte = { ...pagina(1), arteCaminho: ruim };
+      expect(codigoDoErro(() => gravarPaginas(db, v1, { paginas: [naArte] })), `arte ${ruim}`).toBe("CONTEUDO_INVALIDO");
+
+      const noPainel = pagina(1);
+      noPainel.paineis = [{ ...noPainel.paineis[0], arteCaminho: ruim }];
+      expect(codigoDoErro(() => gravarPaginas(db, v1, { paginas: [noPainel] })), `painel ${ruim}`).toBe("CONTEUDO_INVALIDO");
+
+      const naCamada = pagina(1);
+      naCamada.camadas = { PORT: ruim };
+      expect(codigoDoErro(() => gravarPaginas(db, v1, { paginas: [naCamada] })), `camada ${ruim}`).toBe("CONTEUDO_INVALIDO");
+
+      const naCamadaDoPainel = pagina(1);
+      naCamadaDoPainel.paineis = [{ ...naCamadaDoPainel.paineis[0], camadas: { ENG: ruim } }];
+      expect(codigoDoErro(() => gravarPaginas(db, v1, { paginas: [naCamadaDoPainel] })), `camada do painel ${ruim}`).toBe(
+        "CONTEUDO_INVALIDO",
+      );
+
+      if (ruim !== "") {
+        expect(codigoDoErro(() => gravarPaginas(db, v1, { paginas: [pagina(1)], capaCaminho: ruim })), `capa ${ruim}`).toBe(
+          "CONTEUDO_INVALIDO",
+        );
+      }
+    }
+    expect(obterVersao(db, v1)?.paginas).toEqual([]);
+    gravarPaginas(db, v1, { paginas: [pagina(1)], capaCaminho: "teste/capa.png" }); // o caminho válido segue passando
+    expect(obterVersao(db, v1)?.paginas).toHaveLength(1);
+  });
+});

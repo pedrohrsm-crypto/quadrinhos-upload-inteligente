@@ -46,24 +46,26 @@ async function subirServidor(env: NodeJS.ProcessEnv): Promise<ChildProcess> {
   // `detached`: o servidor vira líder de um grupo, e `pararServidor` encerra o grupo todo (o `npx` não repassa o sinal ao `next`).
   const servidor = spawn("npx", ["next", "start", "-p", String(PORTA)], { cwd: RAIZ, env, stdio: "ignore", detached: true });
   const limite = Date.now() + 60_000;
+  let ultimoErro: unknown = new Error("sem resposta HTTP ok");
   while (Date.now() < limite) {
     try {
       if ((await fetch(BASE)).ok) return servidor;
-    } catch {
-      // ainda subindo
+    } catch (erro) {
+      ultimoErro = erro; // ainda subindo; guardado para explicar a falha se o prazo estourar
     }
     await pausa(300);
   }
   pararServidor(servidor);
-  throw new Error(`O servidor não respondeu em ${BASE} em 60 s.`);
+  throw new Error(`O servidor não respondeu em ${BASE} em 60 s.`, { cause: ultimoErro });
 }
 
 function pararServidor(servidor: ChildProcess): void {
   if (servidor.pid === undefined) return;
   try {
     process.kill(-servidor.pid, "SIGTERM");
-  } catch {
-    // já tinha terminado
+  } catch (erro) {
+    // ESRCH: o grupo já tinha terminado, nada a encerrar. Qualquer outra falha é real.
+    if ((erro as NodeJS.ErrnoException).code !== "ESRCH") throw erro;
   }
 }
 

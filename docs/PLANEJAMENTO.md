@@ -62,3 +62,28 @@
 - [x] Riscos abertos como issues `risco`
 - [x] Portões no CI
 - [x] Critério de sucesso de valor no `GESTAO.md` §1
+
+## 12. Fase 2 — Redesign visual (2026-12-06)
+> Ordem do Maestro de 06-Dez-2026 (decisão do Pedro): redesign completo do frontend da demo pela identidade do carrossel de divulgação. Guia: `docs/GUIA_VISUAL.md`. D6: a ordem já é o aceite.
+
+**Inventário medido na `main` `8e44f2f` (2026-12-06):** 9 telas em 4 grupos (casca e início, autor, moderação, leitor), 1077 linhas de TSX e 231 de CSS. Os 7 specs e2e localizam por papel e texto, nenhum por classe CSS: o risco de quebra está nos textos e nos papéis ARIA, não no estilo. Lacunas: fonte do sistema (sem `next/font`), tema escuro só por `prefers-color-scheme`, sem primitivos de interface compartilhados.
+
+| Área | Exige nesta fase | Fonte |
+|---|---|---|
+| UX/UI | guia inteiro; AA, foco visível, 44 px, 360 e 1280 px, claro e escuro | `docs/GUIA_VISUAL.md`; `CLAUDE.md` (tokens com par, rem) |
+| Desempenho | fontes locais (`next/font/local`), sem requisição externa; sem pacote novo de ícones | ordem do Maestro, item 3 |
+| Privacidade | cookie de tema sem dado pessoal | `CLAUDE.md` (sem dado pessoal) |
+| Marketing | prints e GIF novos no README (V5); aviso ao Maestro para os prints do carrossel | ordem do Maestro, itens 5 e 6 |
+| Segurança, Back-end, Pagamentos, DevOps, Suporte | não se aplicam: sem mudança de regra, dado, rota de API ou de deploy (o deploy segue com o PM) | — |
+
+**Frentes (uma por vez — D5; modelo pela D-PM9: todas sem migration, pagamento nem segurança):**
+
+| Ordem | Issue | Frente | Fronteira |
+|---|---|---|---|
+| V1 | #34 | redesign-base | tokens, fontes locais, primitivos `src/components/ui/`, casca, início |
+| V2 | #35 | redesign-autor | `/autor`, envio em lote, `/papel` |
+| V3 | #36 | redesign-moderacao | fila, revisão, estado |
+| V4 | #37 | redesign-leitor | `/ler`, leitor por idioma |
+| V5 | #38 | redesign-vitrine | prints, GIF, README, conferência da demo |
+
+**Fora desta fase:** #30 (comparação da moderação) e #26 (endurecimento 2) seguem no backlog; o redesign não muda regra.

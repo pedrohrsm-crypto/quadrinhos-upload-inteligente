@@ -19,6 +19,10 @@
 | `--cor-marca` | marca e ação primária (magenta) | `#C2185B` | 5,41:1 no papel; texto branco no botão 5,87:1 |
 | `--cor-apoio` | links secundários, cabeçalho de seção (ciano) | `#0B6E8A` | 5,36:1 |
 | `--cor-balao` | balão e destaque (amarelo) — **só como fundo**, com texto tinta | `#FFD84D` | 13,21:1 |
+| `--cor-borda` | bordas de quadro, cartão, campo e tabela (tinta) | `#17131F` | 16,84:1 |
+| `--cor-sombra` | sombra dura comum (tinta) | `#17131F` | — |
+| `--cor-sombra-destaque` | sombra dura de destaque (magenta) | `#C2185B` | — |
+| `--cor-foco` | anel de foco (ciano) | `#0B6E8A` | 5,36:1 no papel |
 
 ### Tema escuro (par)
 | Token | Valor | Contraste |
@@ -30,7 +34,10 @@
 | `--cor-marca` | `#FF6FA3`; botão com texto `#17131F` | 7,01:1 / 6,29:1 |
 | `--cor-apoio` | `#5CD3F0` | 10,47:1 / 9,40:1 |
 | `--cor-balao` | `#FFD84D` como fundo com texto tinta, ou como texto | 11,86:1 na superfície |
-| bordas de quadro | papel `#FBF5EA` a 2 px | — |
+| `--cor-borda` | papel `#FBF5EA` (bordas a 2 px) | 15,12:1 na superfície |
+| `--cor-sombra` | `#FBF5EA` | — |
+| `--cor-sombra-destaque` | `#FF6FA3` | — |
+| `--cor-foco` | `#5CD3F0` | 9,40:1 na superfície |
 
 ### Estado sem verde e vermelho próprios
 "Erro" e "ok" são **selos de contorno** em tinta, com ícone e palavra ("✕ ERRO BLOQUEIA", "✓ LOTE OK"). Se o selo precisar de cor: magenta para erro e ciano para ok, sempre com ícone e palavra. Cor nunca é a única indicação.
@@ -46,6 +53,12 @@ Pontos de meio-tom magenta/ciano a no máximo 8% de opacidade, só em áreas sem
 | Nomes de arquivo, numeração, tempos, tamanhos | Space Mono | 400, 700 | — |
 
 **Decisão do PM (ordem do Maestro, item 3):** fontes **locais**, sem CDN em tempo de execução nem download no build. Os `.woff2` (latin + latin-ext) ficam no repositório, carregados por `next/font/local`, com a licença OFL ao lado. As três famílias são OFL.
+
+### Tokens antigos durante a transição
+Os nomes antigos (`--cor-destaque`, `--cor-sucesso`, `--cor-alerta`, `--cor-erro`, `--raio`, `--espaco`) continuam em `globals.css` como **aliases** dos tokens novos, nos dois temas, até a última frente de tela (V4) removê-los. Mapa: `--cor-destaque` e `--cor-erro` → `--cor-marca`; `--cor-sucesso` → `--cor-apoio`; `--cor-alerta` → `--cor-texto` (o alerta é selo de contorno com ícone e palavra); `--raio` → 0,25rem; `--espaco` → 1rem. A V4 prova a remoção com `git grep` sem resultado. `--cor-borda` mantém o nome.
+
+## Medidas: rem e px
+Tamanhos em `rem` (regra do `CLAUDE.md`): 44 px = 2,75rem, 48 px = 3rem, 16 px = 1rem, 4 px = 0,25rem, ícones 1,25rem/1,5rem, e toda a escala abaixo. **Podem ficar em px** só as medidas de traço, que não devem crescer com a fonte: espessura de borda (2–3 px), deslocamento da sombra dura (3/4/6 px), espessura e afastamento do anel de foco (3 px / 2 px) e espessura de traço de ícone.
 
 ## Escala tipográfica (base 16 px; tudo em rem)
 | Nível | Tamanho / altura de linha | Família |
@@ -69,28 +82,28 @@ No leitor, balões e texto da obra seguem a própria arte; a interface do leitor
 - 6 colunas no desktop. No portal do autor, 2 colunas no desktop (lista de arquivos | conferência) e 1 coluna em 360 px.
 
 ## Raios e sombras
-- Quadros e cartões: cantos retos (raio 0) ou no máximo 4 px; borda 3 px tinta (no escuro, 2 px papel).
+- Quadros e cartões: cantos retos (raio 0) ou no máximo 0,25rem; borda 3 px tinta (no escuro, 2 px papel).
 - Sombra dura deslocada, sem sombra difusa: destaque `6px 6px 0` magenta; comum `4px 4px 0` tinta; no escuro, `6px 6px 0` magenta-claro. A cor da sombra vem de token.
-- Balões (avisos e dicas): fundo amarelo, borda 2 px tinta, raio 16 px, com "rabicho" triangular.
+- Balões (avisos e dicas): fundo amarelo, borda 2 px tinta, raio 1rem, com "rabicho" triangular.
 
 ## Componentes
 - **Cabeçalho:** papel com borda inferior 3 px tinta; "QUADRINHOS · UPLOAD INTELIGENTE" em Space Mono 700, 0,875rem, ciano; navegação à direita. No escuro: fundo `#17131F` com borda papel 2 px.
-- **Navegação:** abas como etiquetas de quadro (borda tinta; a ativa com fundo amarelo e `aria-current="page"`). No celular, menu inferior com alvo de 44 px. As rotas continuam as de hoje (`/autor`, `/moderacao`, `/ler`, `/papel`); o seletor de papel de demonstração faz o papel de "conta".
+- **Navegação:** abas como etiquetas de quadro (borda tinta; a ativa com fundo amarelo e `aria-current="page"`). No celular, menu inferior com alvo de 2,75rem. As rotas continuam as de hoje (`/autor`, `/moderacao`, `/ler`, `/papel`); o seletor de papel de demonstração faz o papel de "conta".
 - **Área de soltar a pasta (componente-assinatura):** quadro grande tracejado 3 px tinta, ícone de pasta, título Bangers "SOLTE A PASTA", lista dos arquivos reconhecidos em Space Mono com o papel de cada um ("001.png → arte p.1", "001_ENG.png → balões EN p.1", "capa.png → capa").
 - **Conferência do lote:** lista por página com selos de contorno ("✓ OK", "✕ ERRO BLOQUEIA: página 003 duplicada"). Publicar fica desabilitado, com o motivo escrito, enquanto houver erro.
 - **Upload retomável:** barra segmentada (um segmento por pedaço de 1 MiB), enviados em ciano, pendentes em contorno; texto no formato "Retomando do pedaço 12 de 40" em mono (o número é exemplo de formato).
 - **Moderação:** colunas "publicada" e "revisão" lado a lado, como dois quadros; recusar abre a justificativa obrigatória.
-- **Botões:** primário magenta com texto branco, borda 2 px tinta e sombra dura `3px 3px 0` tinta (pressionado: desloca 3 px e perde a sombra); secundário papel com borda tinta; altura mínima 44 px, Archivo 700. **Foco:** anel 3 px ciano com afastamento 2 px, em todo elemento focável.
-- **Tabelas** (obras, fila de moderação): cabeçalho Archivo 700 0,875rem caixa-alta; linhas de 48 px separadas por linha tinta de 1 px; nomes de arquivo em mono.
-- **Formulários:** rótulo acima em Archivo 600; campo branco com borda 2 px tinta, raio 0–4 px; foco com borda magenta 3 px; erro em selo de contorno com ícone.
+- **Botões:** primário magenta com texto branco, borda 2 px tinta e sombra dura `3px 3px 0` tinta (pressionado: desloca 3 px e perde a sombra); secundário papel com borda tinta; altura mínima 2,75rem, Archivo 700. **Foco:** anel 3 px ciano com afastamento 2 px, em todo elemento focável.
+- **Tabelas** (obras, fila de moderação): cabeçalho Archivo 700 0,875rem caixa-alta; linhas de 3rem separadas por linha tinta de 1 px; nomes de arquivo em mono.
+- **Formulários:** rótulo acima em Archivo 600; campo branco com borda 2 px tinta, raio 0–0,25rem; foco com borda magenta 3 px; erro em selo de contorno com ícone.
 - **Leitor:** fundo neutro (papel ou escuro), controles mínimos, seletor de idioma dos balões (PT, EN, ES, 中文) em pílulas com o código escrito; testar em 360 px nos dois temas.
 
 ## Ilustração e ícones
-- Ícones de linha grossa (2–2,5 px), 20/24 px, cor tinta. **Decisão do PM:** SVG próprio em linha, num só componente `Icone`, sem pacote de ícones novo.
+- Ícones de linha grossa (traço 2–2,5 px), 1,25rem/1,5rem, cor tinta. **Decisão do PM:** SVG próprio em linha, num só componente `Icone`, sem pacote de ícones novo.
 - Ilustração: elementos de HQ (quadros, balões, onomatopeias curtas, retícula, pasta e arquivos) em traço tinta com cores planas magenta/ciano/amarelo. Sem personagens de obras existentes e sem imitar estilos de editoras conhecidas.
 
 ## Tema
-O tema padrão segue `prefers-color-scheme`. Um botão no topo alterna claro/escuro e grava a escolha em cookie `tema`, sem dado pessoal. Os tokens existem nos dois seletores: `@media (prefers-color-scheme: dark)` sem `data-theme` e `:root[data-theme="escuro"]`.
+O tema padrão segue `prefers-color-scheme`. Um botão no topo alterna claro/escuro e grava a escolha em cookie `tema`, sem dado pessoal. Os tokens do escuro existem em `@media (prefers-color-scheme: dark)` para `:root:not([data-theme="claro"])` e em `:root[data-theme="escuro"]`; `:root[data-theme="claro"]` força o claro.
 
 ## Evitar
 - Bangers em texto corrido, botões de formulário ou dados.
@@ -98,4 +111,4 @@ O tema padrão segue `prefers-color-scheme`. Um botão no topo alterna claro/esc
 - Sombras difusas e cantos muito arredondados, que quebram a linguagem de quadro.
 - Retícula atrás de texto.
 - Cores e telas das grandes plataformas de quadrinhos; personagens ou logos de terceiros.
-- Números que não estejam no README.
+- Números, nas telas e nos prints, que não estejam no README (exemplos de formato são marcados como exemplo).

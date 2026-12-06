@@ -66,7 +66,7 @@
 ## 12. Fase 2 — Redesign visual (2026-12-06)
 > Ordem do Maestro de 06-Dez-2026 (decisão do Pedro): redesign completo do frontend da demo pela identidade do carrossel de divulgação. Guia: `docs/GUIA_VISUAL.md`. D6: a ordem já é o aceite.
 
-**Inventário medido na `main` `8e44f2f` (2026-12-06):** 9 telas em 4 grupos (casca e início, autor, moderação, leitor), 1077 linhas de TSX e 231 de CSS. Os 7 specs e2e localizam por papel e texto, nenhum por classe CSS: o risco de quebra está nos textos e nos papéis ARIA, não no estilo. Lacunas: fonte do sistema (sem `next/font`), tema escuro só por `prefers-color-scheme`, sem primitivos de interface compartilhados.
+**Inventário medido na `main` `8e44f2f` (2026-12-06):** 9 telas em 4 grupos (casca e início, autor, moderação, leitor), 1077 linhas de TSX (`wc -l` das 15 páginas e componentes) e 285 de CSS (231 em 6 CSS Modules + 54 do `globals.css`, `wc -l`). Os 7 specs e2e localizam por papel e texto, nenhum por classe CSS: o risco de quebra está nos textos e nos papéis ARIA, não no estilo. Lacunas: fonte do sistema (sem `next/font`), tema escuro só por `prefers-color-scheme`, sem primitivos de interface compartilhados.
 
 | Área | Exige nesta fase | Fonte |
 |---|---|---|
@@ -83,7 +83,7 @@
 | V1 | #34 | redesign-base | tokens, fontes locais, primitivos `src/components/ui/`, casca, início |
 | V2 | #35 | redesign-autor | `/autor`, envio em lote, `/papel` |
 | V3 | #36 | redesign-moderacao | fila, revisão, estado |
-| V4 | #37 | redesign-leitor | `/ler`, leitor por idioma |
+| V4 | #37 | redesign-leitor | `/ler`, leitor por idioma; remove os aliases dos tokens antigos (fechamento das telas) |
 | V5 | #38 | redesign-vitrine | prints, GIF, README, conferência da demo |
 
 **Fora desta fase:** #30 (comparação da moderação) e #26 (endurecimento 2) seguem no backlog; o redesign não muda regra.

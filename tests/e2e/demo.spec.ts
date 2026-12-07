@@ -76,7 +76,7 @@ test("/moderacao (como moderador) mostra a fila do seed; aprovar devolve a mensa
   await context.addCookies([{ name: "papel", value: "moderador", url: "http://127.0.0.1" }]);
   await page.goto("/moderacao");
   await expect(page.getByRole("heading", { name: "Fila de moderação" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Revisões pendentes" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "Revisões pendentes" }).locator("tbody tr")).toHaveCount(1);
 
   const { emModeracao } = ids();
   await page.goto(`/moderacao/${emModeracao}`);

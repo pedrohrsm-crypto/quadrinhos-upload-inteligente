@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Botao } from "@/components/ui/Botao";
+import { Cartao } from "@/components/ui/Cartao";
 import { obterBanco } from "@/lib/db/conexao";
 import { obterEpisodio } from "@/lib/db/repositorio";
 import { EstadoDaRevisao } from "../../componentes/estado-da-revisao";
@@ -25,20 +26,24 @@ export default async function EstadoDoEpisodio({ params }: { params: Promise<{ e
         {episodio.obra.titulo} · Episódio {episodio.numero}: {episodio.titulo}
       </h1>
       {episodio.versaoPublicadaId !== null ? (
-        <p>
-          <Link href={`/ler/${episodio.id}`}>Abrir a versão publicada no leitor</Link>
-        </p>
+        <div className={estilos.botoes}>
+          <Botao href={`/ler/${episodio.id}`} variante="secundario" icone="seta">
+            Abrir a versão publicada no leitor
+          </Botao>
+        </div>
       ) : (
         <p>Este episódio ainda não foi publicado.</p>
       )}
       {episodio.versoes.length === 0 ? (
-        <p>Nenhuma versão enviada.</p>
+        <Cartao>
+          <p>Nenhuma versão enviada.</p>
+        </Cartao>
       ) : (
-        <ol className={estilos.simples} aria-label="Versões, da mais nova para a mais antiga">
+        <ol className={estilos.versoes} aria-label="Versões, da mais nova para a mais antiga">
           {episodio.versoes.map((v) => (
-            <li key={v.id} className={estilos.cartao}>
+            <Cartao as="li" key={v.id}>
               <EstadoDaRevisao versao={v} />
-            </li>
+            </Cartao>
           ))}
         </ol>
       )}

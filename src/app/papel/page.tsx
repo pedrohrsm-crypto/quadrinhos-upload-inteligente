@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Balao } from "@/components/ui/Balao";
+import { Icone } from "@/components/ui/Icone";
 import { NOME_DO_PAPEL, PAPEIS } from "@/lib/papel";
 import { escolherPapel } from "./acoes";
 import { papelAtual } from "./servidor";
@@ -24,12 +26,14 @@ export default async function PaginaDoPapel({ searchParams }: Props) {
       <h1>Papel de demonstração</h1>
       <p>
         Não há login: escolha como quer usar o portal. O papel fica guardado num cookie deste navegador.
-        Papel atual: <strong data-papel-atual={atual}>{NOME_DO_PAPEL[atual]}</strong>.
+      </p>
+      <p className={estilos.atual}>
+        Papel atual: <strong data-papel-atual={atual}>{NOME_DO_PAPEL[atual]}</strong>
       </p>
       {erro ? (
-        <p role="alert" className={estilos.erro}>
-          Papel desconhecido. Escolha uma das opções abaixo.
-        </p>
+        <Balao role="alert" titulo="Papel desconhecido">
+          Escolha uma das opções abaixo.
+        </Balao>
       ) : null}
       <form action={escolherPapel} className={estilos.opcoes}>
         <input type="hidden" name="voltar" value={(Array.isArray(voltar) ? voltar[0] : voltar) ?? ""} />
@@ -44,6 +48,12 @@ export default async function PaginaDoPapel({ searchParams }: Props) {
           >
             <span className={estilos.nome}>Entrar como {NOME_DO_PAPEL[papel].toLowerCase()}</span>
             <span className={estilos.descricao}>{DESCRICAO[papel]}</span>
+            {papel === atual ? (
+              <span className={estilos.ativo}>
+                <Icone nome="ok" />
+                Ativo
+              </span>
+            ) : null}
           </button>
         ))}
       </form>

@@ -17,7 +17,7 @@ const BANCO = path.resolve(".e2e-data", "app.db");
 let db: BancoDeDados;
 let fixtures: Awaited<ReturnType<typeof gerarFixtures>>;
 const titulo = `Obra do autor ${Date.now()}`;
-const episodios = {} as Record<"publicar" | "buraco" | "celular" | "revisao", number>;
+const episodios = {} as Record<"publicar" | "buraco" | "celular" | "revisao" | "barra" | "soltar", number>;
 
 test.beforeAll(async () => {
   fixtures = await gerarFixtures();
@@ -27,6 +27,8 @@ test.beforeAll(async () => {
   episodios.buraco = criarEpisodio(db, { obraId, numero: 2, titulo: "Com buraco" });
   episodios.celular = criarEpisodio(db, { obraId, numero: 3, titulo: "No celular" });
   episodios.revisao = criarEpisodio(db, { obraId, numero: 4, titulo: "Já publicado" });
+  episodios.barra = criarEpisodio(db, { obraId, numero: 5, titulo: "Barra de envio" });
+  episodios.soltar = criarEpisodio(db, { obraId, numero: 6, titulo: "Área de soltar" });
 
   // Episódio que já tem versão publicada (para o fluxo de revisão), criado pelo repositório.
   const v1 = criarVersao(db, { episodioId: episodios.revisao });
@@ -68,6 +70,21 @@ test("lote válido: pré-conferência sem erro, publica e o episódio aparece pu
   await expect(page.getByText(`Pelo menos ${PAINEIS_DO_LOTE_VALIDO} painéis`)).toBeVisible();
   await expect(page.getByText("Idiomas: Português, English")).toBeVisible();
   await expect(page.getByText("Erro:")).toHaveCount(0);
+  await expect(page.locator('[data-selo="erro"]')).toHaveCount(0);
+  // Cada página sem pendência leva o selo "OK" (ícone e palavra), e todo selo da tela tem os dois.
+  const selosOk = page.locator('[data-selo="ok"]');
+  await expect(selosOk).toHaveCount(4);
+  for (const selo of await selosOk.all()) {
+    await expect(selo).toContainText("OK");
+    await expect(selo.locator("svg")).toBeVisible();
+  }
+  // Lista dos arquivos reconhecidos, em mono, com o papel de cada um.
+  const reconhecidos = page.getByRole("list", { name: "Arquivos reconhecidos" });
+  await expect(reconhecidos.getByRole("listitem")).toHaveCount(fixtures.valido.length);
+  await expect(reconhecidos.getByRole("listitem").filter({ hasText: "001.png" })).toContainText("arte p.1");
+  await expect(reconhecidos.getByRole("listitem").filter({ hasText: "001_ENG.png" })).toContainText("balões ENG p.1");
+  await expect(reconhecidos.getByRole("listitem").filter({ hasText: "capa.png" })).toContainText("capa");
+  expect(await reconhecidos.locator("code").first().evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
   // A página alta avisa que será cortada, no grupo da própria página.
   await expect(page.getByRole("listitem").filter({ hasText: "Página 3" }).getByText("será cortada em pelo menos 3 painéis")).toBeVisible();
 
@@ -93,9 +110,18 @@ test("lote com buraco na numeração: publicar desabilitado e a mensagem aparece
   await escolher(page, fixtures.comBuraco);
 
   await expect(page.getByText("Falta a página 3")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publicar episódio" })).toBeDisabled();
-  await expect(page.getByText("Corrija os erros da conferência para poder publicar.")).toBeVisible();
+  const publicar = page.getByRole("button", { name: "Publicar episódio" });
+  await expect(publicar).toBeDisabled();
+  const motivo = "Corrija os erros da conferência para poder publicar.";
+  await expect(page.getByText(motivo)).toBeVisible();
+  await expect(publicar).toHaveAccessibleDescription(motivo);
   expect(obterEpisodio(db, episodios.buraco)!.versoes).toHaveLength(0);
+
+  // O erro é um selo com ícone e palavra (o teste lê o texto e o ícone, nunca a cor).
+  const selo = page.locator('[data-selo="erro"]').filter({ hasText: "Falta a página 3" });
+  await expect(selo).toContainText("ERRO");
+  await expect(selo).toContainText("bloqueia: Falta a página 3");
+  await expect(selo.locator("svg")).toBeVisible();
 });
 
 test("imagem que o navegador não consegue medir: o autor vê o alerta com o nome do arquivo", async ({ page }) => {
@@ -162,4 +188,77 @@ test("episódio já publicado: o botão vira revisão e a versão nova fica em m
   await expect(page.getByText("A versão 2 já está em moderação.")).toBeVisible();
   await escolher(page, fixtures.valido);
   await expect(page.getByRole("button", { name: "Enviar revisão para moderação" })).toBeDisabled();
+});
+
+test("duas colunas a 1280 px (arquivos | conferência) e uma a 360 px, sem rolagem horizontal", async ({ page }) => {
+  const colunas = async () => {
+    const arquivos = await page.getByRole("region", { name: "Solte a pasta" }).boundingBox();
+    const conferencia = await page.getByRole("region", { name: "Pré-conferência" }).boundingBox();
+    expect(arquivos).not.toBeNull();
+    expect(conferencia).not.toBeNull();
+    return { arquivos: arquivos!, conferencia: conferencia! };
+  };
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(url(episodios.celular));
+  await escolher(page, fixtures.comBuraco);
+  await expect(page.getByText("Falta a página 3")).toBeVisible();
+  let c = await colunas();
+  expect(c.conferencia.x).toBeGreaterThan(c.arquivos.x + c.arquivos.width - 1); // lado a lado
+  expect(Math.abs(c.conferencia.y - c.arquivos.y)).toBeLessThanOrEqual(1); // começam na mesma altura
+  let m = await semRolagemHorizontal(page);
+  expect(m.rolagem).toBeLessThanOrEqual(m.janela);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  c = await colunas();
+  expect(Math.abs(c.conferencia.x - c.arquivos.x)).toBeLessThanOrEqual(1); // mesma coluna
+  expect(c.conferencia.y).toBeGreaterThan(c.arquivos.y + c.arquivos.height - 1); // conferência abaixo
+  m = await semRolagemHorizontal(page);
+  expect(m.rolagem).toBeLessThanOrEqual(m.janela);
+});
+
+test("soltar os arquivos na área faz a mesma pré-conferência do seletor", async ({ page }) => {
+  await page.goto(url(episodios.soltar));
+  const area = page.getByRole("region", { name: "Solte a pasta" });
+  await expect(area.getByRole("heading", { name: "Solte a pasta" })).toBeVisible();
+
+  const soltar = page.locator("[data-arrastando]");
+  const dados = await page.evaluateHandle(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array([1])], "001.png", { type: "image/png" }));
+    dt.items.add(new File([new Uint8Array([1])], "capa.png", { type: "image/png" }));
+    return dt;
+  });
+  await soltar.dispatchEvent("dragover", { dataTransfer: dados });
+  await expect(soltar).toHaveAttribute("data-arrastando", "true");
+  await soltar.dispatchEvent("drop", { dataTransfer: dados });
+  await expect(soltar).toHaveAttribute("data-arrastando", "false");
+
+  const reconhecidos = page.getByRole("list", { name: "Arquivos reconhecidos" });
+  await expect(reconhecidos.getByRole("listitem")).toHaveCount(2);
+  await expect(reconhecidos.getByRole("listitem").filter({ hasText: "capa.png" })).toContainText("capa");
+  await expect(page.getByRole("heading", { name: "Pré-conferência" })).toBeVisible();
+  await expect(page.getByText("1 páginas de arte")).toBeVisible();
+});
+
+test("barra segmentada do envio: um segmento por pedaço de 1 MiB e o texto do pedaço em mono", async ({ page }) => {
+  // Segura o primeiro pedaço por um instante para a barra aparecer na tela.
+  await page.route("**/api/uploads/*", async (rota) => {
+    if (rota.request().method() === "PATCH") await new Promise((resolver) => setTimeout(resolver, 1500));
+    await rota.continue();
+  });
+  await page.goto(url(episodios.barra));
+  await escolher(page, fixtures.valido);
+  await expect(page.getByRole("button", { name: "Publicar episódio" })).toBeEnabled();
+  await page.getByRole("button", { name: "Publicar episódio" }).click();
+
+  const barra = page.getByRole("progressbar");
+  await expect(barra).toBeVisible();
+  await expect(barra.locator("span")).toHaveCount(1); // arquivos de teste menores que 1 MiB: um pedaço
+  await expect(barra).toHaveAttribute("aria-valuemax", "1");
+  const texto = page.getByText(/^Enviando pedaço 1 de 1/);
+  await expect(texto).toBeVisible();
+  expect(await texto.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
+
+  await expect(page.getByRole("heading", { name: "Episódio publicado" })).toBeVisible({ timeout: 90_000 });
 });

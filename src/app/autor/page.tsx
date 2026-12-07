@@ -1,4 +1,7 @@
-import Link from "next/link";
+import { Botao } from "@/components/ui/Botao";
+import { Cartao } from "@/components/ui/Cartao";
+import { Etiqueta } from "@/components/ui/Etiqueta";
+import { Selo, type TipoDeSelo } from "@/components/ui/Selo";
 import { obterBanco } from "@/lib/db/conexao";
 import { listarObras, obterVersao } from "@/lib/db/repositorio";
 import type { ResumoDeEpisodio } from "@/lib/db/tipos";
@@ -7,16 +10,17 @@ import estilos from "./autor.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Autor · Quadrinhos" };
 
-function textoDoEstado(e: ResumoDeEpisodio, paineis: number | null): { texto: string; classe: string }[] {
-  const selos: { texto: string; classe: string }[] = [];
-  if (e.versaoPublicadaId === null) selos.push({ texto: "Ainda não publicado", classe: estilos.selo! });
-  else selos.push({ texto: `Publicado · ${paineis ?? 0} painéis`, classe: `${estilos.selo} ${estilos.seloOk}` });
+/** Estado do episódio para o autor: sempre palavra e ícone (selo), nunca só cor. `tipo` ausente = etiqueta sem estado. */
+function estadosDoEpisodio(e: ResumoDeEpisodio, paineis: number | null): { texto: string; tipo?: TipoDeSelo }[] {
+  const estados: { texto: string; tipo?: TipoDeSelo }[] = [];
+  if (e.versaoPublicadaId === null) estados.push({ texto: "Ainda não publicado" });
+  else estados.push({ texto: `Publicado · ${paineis ?? 0} painéis`, tipo: "ok" });
   const ultima = e.ultimaVersao;
   if (ultima && ultima.id !== e.versaoPublicadaId) {
-    if (ultima.estado === "em_moderacao") selos.push({ texto: `Revisão (versão ${ultima.numero}) em moderação`, classe: `${estilos.selo} ${estilos.seloAlerta}` });
-    if (ultima.estado === "recusada") selos.push({ texto: `Revisão (versão ${ultima.numero}) recusada`, classe: `${estilos.selo} ${estilos.seloErro}` });
+    if (ultima.estado === "em_moderacao") estados.push({ texto: `Revisão (versão ${ultima.numero}) em moderação`, tipo: "alerta" });
+    if (ultima.estado === "recusada") estados.push({ texto: `Revisão (versão ${ultima.numero}) recusada`, tipo: "erro" });
   }
-  return selos;
+  return estados;
 }
 
 export default function Autor() {
@@ -30,18 +34,24 @@ export default function Autor() {
 
   return (
     <div className={estilos.pagina}>
-      <h1>Minhas obras</h1>
-      <p className={estilos.suave}>
-        Escolha um episódio para enviar as páginas. O primeiro envio publica na hora; depois disso, cada envio vira uma
-        revisão que o moderador precisa aprovar.
-      </p>
+      <header className={estilos.cabecalho}>
+        <h1>Minhas obras</h1>
+        <p className={estilos.suave}>
+          Escolha um episódio para enviar as páginas. O primeiro envio publica na hora; depois disso, cada envio vira uma
+          revisão que o moderador precisa aprovar.
+        </p>
+      </header>
       {obras.length === 0 ? (
-        <p>Nenhuma obra cadastrada ainda. Rode <code>npm run seed</code> para criar obras de demonstração.</p>
+        <Cartao>
+          <p>Nenhuma obra cadastrada ainda. Rode <code>npm run seed</code> para criar obras de demonstração.</p>
+        </Cartao>
       ) : (
         obras.map((obra) => (
-          <section key={obra.id} className={estilos.obra} aria-labelledby={`obra-${obra.id}`}>
-            <h2 id={`obra-${obra.id}`}>{obra.titulo}</h2>
-            <p className={estilos.suave}>{obra.autorNome}</p>
+          <Cartao as="section" key={obra.id} className={estilos.obra} aria-labelledby={`obra-${obra.id}`}>
+            <div>
+              <h2 id={`obra-${obra.id}`}>{obra.titulo}</h2>
+              <p className={estilos.suave}>{obra.autorNome}</p>
+            </div>
             {obra.episodios.length === 0 ? (
               <p>Esta obra ainda não tem episódios.</p>
             ) : (
@@ -53,21 +63,25 @@ export default function Autor() {
                         Episódio {e.numero} · {e.titulo}
                       </h3>
                       <div className={estilos.selos}>
-                        {textoDoEstado(e, paineisDaPublicada(e)).map((s) => (
-                          <span key={s.texto} className={s.classe}>
-                            {s.texto}
-                          </span>
-                        ))}
+                        {estadosDoEpisodio(e, paineisDaPublicada(e)).map((s) =>
+                          s.tipo ? (
+                            <Selo key={s.texto} tipo={s.tipo}>
+                              {s.texto}
+                            </Selo>
+                          ) : (
+                            <Etiqueta key={s.texto}>{s.texto}</Etiqueta>
+                          ),
+                        )}
                       </div>
                     </div>
-                    <Link className={`${estilos.link}`} href={`/autor/episodios/${e.id}/enviar`}>
+                    <Botao href={`/autor/episodios/${e.id}/enviar`} variante={e.versaoPublicadaId === null ? "primario" : "secundario"} icone="pasta">
                       {e.versaoPublicadaId === null ? "Enviar páginas" : "Enviar revisão"}
-                    </Link>
+                    </Botao>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </Cartao>
         ))
       )}
     </div>

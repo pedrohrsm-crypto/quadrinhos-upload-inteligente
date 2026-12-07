@@ -1,13 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icone } from "@/components/ui/Icone";
 import { obterBanco } from "@/lib/db/conexao";
 import { obterVersaoPublicada } from "@/lib/db/repositorio";
-import { NOME_DO_IDIOMA } from "@/lib/db/tipos";
+import { NOME_DO_IDIOMA, type Idioma } from "@/lib/db/tipos";
 import { LANG_DO_IDIOMA, escolherIdioma, montarPaineis } from "../leitor";
 import estilos from "../leitor.module.css";
 
 export const dynamic = "force-dynamic";
+
+/** Código escrito na pílula (o nome completo vai no `aria-label`, que é o nome acessível do link). */
+const CODIGO_DO_IDIOMA: Readonly<Record<Idioma, string>> = { PORT: "PT", ENG: "EN", ESP: "ES", ZHO: "中文" };
 
 interface Props {
   params: Promise<{ episodioId: string }>;
@@ -26,11 +30,11 @@ export default async function LerEpisodio({ params, searchParams }: Props) {
   const paineis = montarPaineis(versao, idioma);
 
   return (
-    <article>
-      <p>
-        <Link href="/ler">← Todos os episódios</Link>
-      </p>
-      <h1>
+    <article className={estilos.pagina}>
+      <Link href="/ler" className={estilos.voltar}>
+        ← Todos os episódios
+      </Link>
+      <h1 className={estilos.tituloEpisodio}>
         {versao.obra.titulo} · Episódio {versao.episodio.numero}: {versao.episodio.titulo}
       </h1>
 
@@ -42,14 +46,16 @@ export default async function LerEpisodio({ params, searchParams }: Props) {
               href={`/ler/${versao.episodio.id}?idioma=${i}`}
               className={estilos.idioma}
               aria-current={i === idioma ? "true" : undefined}
+              aria-label={NOME_DO_IDIOMA[i]}
               lang={LANG_DO_IDIOMA[i]}
             >
-              {NOME_DO_IDIOMA[i]}
+              {i === idioma ? <Icone nome="ok" /> : null}
+              {CODIGO_DO_IDIOMA[i]}
             </Link>
           ))}
         </nav>
       ) : (
-        <p>Este episódio não tem camada de balões.</p>
+        <p className={estilos.suave}>Este episódio não tem camada de balões.</p>
       )}
 
       <div className={estilos.leitor}>

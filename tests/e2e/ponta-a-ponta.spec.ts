@@ -59,7 +59,7 @@ test("autor publica o lote válido e o episódio aparece no leitor com os painé
 
   // Sem idioma pedido: o primeiro disponível (Português), com camada em todos os painéis.
   await expect(arte).toHaveCount(PAINEIS_DO_LOTE_VALIDO);
-  await expect(seletor.getByRole("link")).toHaveText(["Português", "English"]);
+  await expect(seletor.getByRole("link")).toHaveText(["PT", "EN"]);
   await expect(seletor.getByRole("link", { name: "Português" })).toHaveAttribute("aria-current", "true");
   await expect(baloes).toHaveCount(PAINEIS_DO_LOTE_VALIDO);
 

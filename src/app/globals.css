@@ -130,20 +130,6 @@
   :root { --margem-pagina: 6rem; }
 }
 
-/* ---------- Nomes antigos (aliases de transição) ----------
- * As telas de autor, moderação e leitor ainda usam estes nomes até as frentes V2–V4 as redesenharem; a V4 remove
- * este bloco. Mapa do guia: destaque e erro → marca; sucesso → apoio; alerta → texto (o alerta é selo de contorno
- * com ícone e palavra); raio → 0,25rem; espaço → 1rem. Definidos uma vez em :root, valem para os dois temas
- * porque o var() é resolvido no mesmo elemento, depois da cascata do tema. */
-:root {
-  --cor-destaque: var(--cor-marca);
-  --cor-erro: var(--cor-marca);
-  --cor-sucesso: var(--cor-apoio);
-  --cor-alerta: var(--cor-texto);
-  --raio: 0.25rem;
-  --espaco: 1rem;
-}
-
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
 

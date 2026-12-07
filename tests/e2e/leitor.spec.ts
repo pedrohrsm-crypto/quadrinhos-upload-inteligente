@@ -66,7 +66,7 @@ test("idioma inexistente cai no primeiro disponível; o seletor só mostra os id
   const sementes = Object.entries(await episodiosPublicados(page)).find(([nome]) => nome.includes("Sementes"))?.[1];
   await page.goto(`/ler/${sementes}?idioma=ZHO`);
   const seletor = page.getByRole("navigation", { name: "Idioma dos balões" });
-  await expect(seletor.getByRole("link")).toHaveText(["Português", "English"]);
+  await expect(seletor.getByRole("link")).toHaveText(["PT", "EN"]);
   await expect(seletor.getByRole("link", { name: "Português" })).toHaveAttribute("aria-current", "true");
 });
 
@@ -115,6 +115,34 @@ test("360 px: sem rolagem horizontal; imagens com alt descritivo; lazy depois do
   const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
   expect(larguras.rolavel).toBeLessThanOrEqual(larguras.janela);
 });
+
+for (const tema of ["light", "dark"] as const) {
+  test(`360 px, tema ${tema}: lista, leitor e não encontrado sem rolagem horizontal; pílula ativa marcada além da cor`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.emulateMedia({ colorScheme: tema });
+    const id = await idFarois(page);
+    for (const caminho of ["/ler", `/ler/${id}?idioma=ENG`, "/ler/999999"]) {
+      await page.goto(caminho);
+      const l = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
+      expect(l.rolavel, `${caminho} (${tema})`).toBeLessThanOrEqual(l.janela);
+    }
+
+    await page.goto(`/ler/${id}?idioma=ENG`);
+    const ativa = page.getByRole("navigation", { name: "Idioma dos balões" }).getByRole("link", { name: "English" });
+    await expect(ativa).toHaveText("EN");
+    await expect(ativa).toHaveAttribute("aria-current", "true");
+    await expect(ativa.locator("svg")).toHaveCount(1); // marca de seleção: o estado não depende só da cor
+    expect(await ativa.evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("underline");
+    const inativa = page.getByRole("navigation", { name: "Idioma dos balões" }).getByRole("link", { name: "中文" });
+    await expect(inativa).toHaveText("中文");
+    await expect(inativa).not.toHaveAttribute("aria-current", /.*/);
+    await expect(inativa.locator("svg")).toHaveCount(0);
+    for (const pilula of [ativa, inativa]) {
+      const caixa = await pilula.boundingBox();
+      expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(43.9); // alvo de 2,75rem
+    }
+  });
+}
 
 test.describe("rota /arquivos", () => {
   test("serve a arte do seed com tipo e cache", async ({ request }) => {

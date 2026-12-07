@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Cartao } from "@/components/ui/Cartao";
 import { obterBanco } from "@/lib/db/conexao";
 import { listarObras, obterVersaoPublicada } from "@/lib/db/repositorio";
 import { urlDoArquivo } from "./leitor";
@@ -19,14 +20,19 @@ export default function Leitor() {
   );
 
   return (
-    <section>
-      <h1>Leitor</h1>
+    <div className={estilos.pagina}>
+      <header className={estilos.cabecalho}>
+        <h1>Leitor</h1>
+        <p className={estilos.suave}>Escolha um episódio publicado e o idioma dos balões.</p>
+      </header>
       {publicados.length === 0 ? (
-        <p>Nenhum episódio publicado ainda.</p>
+        <Cartao>
+          <p>Nenhum episódio publicado ainda.</p>
+        </Cartao>
       ) : (
         <ul className={estilos.lista} aria-label="Episódios publicados">
           {publicados.map(({ obra, episodio, capa }) => (
-            <li key={episodio.id}>
+            <Cartao as="li" key={episodio.id} className={estilos.item}>
               <Link href={`/ler/${episodio.id}`} className={estilos.cartao}>
                 <div className={estilos.capa}>
                   {capa ? (
@@ -41,15 +47,15 @@ export default function Leitor() {
                 </div>
                 <span className={estilos.legenda}>
                   <span className={estilos.obra}>{obra.titulo}</span>
-                  <strong>
+                  <span className={estilos.titulo}>
                     Episódio {episodio.numero}: {episodio.titulo}
-                  </strong>
+                  </span>
                 </span>
               </Link>
-            </li>
+            </Cartao>
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

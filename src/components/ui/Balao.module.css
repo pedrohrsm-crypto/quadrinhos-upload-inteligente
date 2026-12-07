@@ -1,0 +1,36 @@
+.balao {
+  position: relative;
+  margin-bottom: 1.25rem; /* espaço do rabicho */
+  padding: 0.75rem 1rem;
+  background: var(--cor-balao);
+  color: var(--cor-sobre-balao);
+  border: 2px solid var(--cor-sobre-balao);
+  border-radius: var(--raio-balao);
+}
+
+/* Rabicho: dois triângulos de borda (tinta por fora, amarelo por dentro) sobrepostos. */
+.balao::before,
+.balao::after {
+  content: "";
+  position: absolute;
+  left: 1.5rem;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.balao::before {
+  bottom: -1rem;
+  border-width: 1rem 0.75rem 0 0;
+  border-top-color: var(--cor-sobre-balao);
+  border-right-color: transparent;
+}
+
+.balao::after {
+  bottom: calc(-1rem + 3px);
+  left: calc(1.5rem + 2px);
+  border-width: 0.8125rem 0.5625rem 0 0;
+  border-top-color: var(--cor-balao);
+}
+
+.balao > div > :last-child { margin-bottom: 0; }
+.titulo { display: block; margin-bottom: 0.25rem; }

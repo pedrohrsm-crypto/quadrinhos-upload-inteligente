@@ -1,0 +1,8 @@
+.rolagem { overflow-x: auto; max-width: 100%; }
+
+.legenda {
+  padding: 0.5rem 0;
+  text-align: left;
+  font-size: var(--tipo-pequeno);
+  color: var(--cor-texto-suave);
+}

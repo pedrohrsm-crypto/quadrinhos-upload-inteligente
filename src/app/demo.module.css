@@ -1,12 +1,56 @@
-/* Faixa da demonstração somente leitura (issue #28): só aparece com DEMO_SOMENTE_LEITURA=1. */
+/* Faixa da demonstração somente leitura (issue #28): só aparece com DEMO_SOMENTE_LEITURA=1. Balão amarelo, texto tinta. */
 .faixa {
   margin: 0;
-  padding: 0.5rem var(--espaco);
-  border-bottom: 0.125rem solid var(--cor-alerta);
-  background: var(--cor-superficie);
-  color: var(--cor-texto);
-  font-size: 0.9375rem;
+  padding: 0.5rem var(--margem-pagina);
+  border-bottom: var(--traco-quadro) solid var(--cor-sobre-balao);
+  background: var(--cor-balao);
+  color: var(--cor-sobre-balao);
+  font-size: var(--tipo-pequeno);
+  line-height: 1.45;
   text-align: center;
 }
 
-.faixa strong { color: var(--cor-alerta); }
+.faixa strong { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* Início: gancho, três passos como quadros e atalhos. */
+.heroi { margin-bottom: var(--esp-5); }
+
+.gancho {
+  margin: 0 0 var(--esp-1);
+  font-family: var(--fonte-display);
+  font-size: var(--tipo-display);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--cor-marca);
+}
+
+.subtitulo { max-width: 40rem; font-size: var(--tipo-subtitulo); font-weight: 700; line-height: 1.4; }
+
+.atalhos { display: flex; flex-wrap: wrap; gap: var(--sarjeta); margin-top: var(--esp-3); }
+
+.passos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sarjeta);
+  margin: 0 0 var(--esp-5);
+  padding: 0;
+  list-style: none;
+}
+
+.numero {
+  display: block;
+  margin-bottom: var(--esp-1);
+  font-family: var(--fonte-mono-pilha);
+  font-size: var(--tipo-heroi);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cor-apoio);
+}
+
+.passos p { margin-bottom: 0; }
+
+@media (min-width: 48rem) {
+  .passos { grid-template-columns: repeat(3, 1fr); }
+}
+

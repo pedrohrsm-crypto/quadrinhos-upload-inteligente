@@ -1,0 +1,21 @@
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-size: var(--tipo-pequeno);
+  line-height: 1.45;
+}
+
+.palavra { font-weight: 700; letter-spacing: 0.04em; }
+.texto::before { content: "· "; }
+
+/* Cor é reforço, não indicação: erro em magenta e ok em ciano só no ícone e na borda de apoio. */
+.erro { box-shadow: 3px 3px 0 var(--cor-sombra-destaque); }
+.erro svg { color: var(--cor-marca); }
+.ok svg { color: var(--cor-apoio); }
+.alerta { border-style: dashed; }

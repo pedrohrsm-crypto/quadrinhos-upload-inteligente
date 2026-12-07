@@ -1,0 +1,10 @@
+.cartao {
+  padding: var(--esp-3);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: var(--traco-quadro) solid var(--cor-borda);
+  border-radius: var(--raio-quadro);
+}
+
+.comum { box-shadow: var(--sombra-comum); }
+.destaque { box-shadow: var(--sombra-destaque); }

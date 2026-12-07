@@ -1,0 +1,36 @@
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--alvo-minimo);
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  font-family: var(--fonte-corpo);
+  font-size: var(--tipo-corpo);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--sombra-botao);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.botao:hover { text-decoration: none; }
+
+.primario { background: var(--cor-marca); color: var(--cor-sobre-marca); }
+.secundario { background: var(--cor-superficie); color: var(--cor-texto); }
+
+/* Pressionado: desloca 3 px e perde a sombra. */
+.botao:active { transform: translate(3px, 3px); box-shadow: none; }
+
+.botao:disabled,
+.botao[aria-disabled="true"] {
+  cursor: not-allowed;
+  box-shadow: none;
+  border-style: dashed;
+  background: var(--cor-superficie);
+  color: var(--cor-texto-suave);
+  transform: none;
+}

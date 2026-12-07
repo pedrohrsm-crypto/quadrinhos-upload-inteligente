@@ -30,28 +30,29 @@ quatro idiomas, troca entre eles.*
 
 ## Telas
 
-Tema claro e escuro seguem a preferência do sistema. Tudo foi conferido em 1280 px e em 360 px.
+Visual "página de HQ impressa", em tema claro e escuro (segue o sistema; o botão do topo troca). Todas as telas,
+nas quatro combinações de 1280 ou 360 px com claro ou escuro (clique para ver em tamanho cheio). Sem rolagem
+horizontal da página em 360 px.
 
-| Autor · lista de obras | Pré-conferência com erro | Pré-conferência sem erro |
-|---|---|---|
-| <img src="docs/imagens/autor-lista-1280-claro.png" alt="Lista de obras do autor com o estado de cada episódio" width="320"> | <img src="docs/imagens/conferencia-erro-1280-claro.png" alt="Pré-conferência barrando um lote que não tem a página 3" width="320"> | <img src="docs/imagens/conferencia-ok-1280-claro.png" alt="Pré-conferência de um lote válido, com aviso de que a página 3 será cortada" width="320"> |
+| Tela | 1280 · claro | 1280 · escuro | 360 · claro | 360 · escuro |
+|---|---|---|---|---|
+| **Início** | <a href="docs/imagens/inicio-1280-claro.png"><img src="docs/imagens/inicio-1280-claro.png" alt="Página inicial com o gancho e os três passos, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/inicio-1280-escuro.png"><img src="docs/imagens/inicio-1280-escuro.png" alt="Página inicial com o gancho e os três passos, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/inicio-360-claro.png"><img src="docs/imagens/inicio-360-claro.png" alt="Página inicial com o gancho e os três passos, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/inicio-360-escuro.png"><img src="docs/imagens/inicio-360-escuro.png" alt="Página inicial com o gancho e os três passos, 360 px, tema escuro" width="64"></a> |
+| **Papel** | <a href="docs/imagens/papel-1280-claro.png"><img src="docs/imagens/papel-1280-claro.png" alt="Escolha entre os papéis autor e moderador, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/papel-1280-escuro.png"><img src="docs/imagens/papel-1280-escuro.png" alt="Escolha entre os papéis autor e moderador, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/papel-360-claro.png"><img src="docs/imagens/papel-360-claro.png" alt="Escolha entre os papéis autor e moderador, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/papel-360-escuro.png"><img src="docs/imagens/papel-360-escuro.png" alt="Escolha entre os papéis autor e moderador, 360 px, tema escuro" width="64"></a> |
+| **Autor · lista de obras** | <a href="docs/imagens/autor-lista-1280-claro.png"><img src="docs/imagens/autor-lista-1280-claro.png" alt="Lista de obras do autor com o estado de cada episódio, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/autor-lista-1280-escuro.png"><img src="docs/imagens/autor-lista-1280-escuro.png" alt="Lista de obras do autor com o estado de cada episódio, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/autor-lista-360-claro.png"><img src="docs/imagens/autor-lista-360-claro.png" alt="Lista de obras do autor com o estado de cada episódio, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/autor-lista-360-escuro.png"><img src="docs/imagens/autor-lista-360-escuro.png" alt="Lista de obras do autor com o estado de cada episódio, 360 px, tema escuro" width="64"></a> |
+| **Autor · envio** | <a href="docs/imagens/envio-1280-claro.png"><img src="docs/imagens/envio-1280-claro.png" alt="Formulário de envio de um episódio, ainda sem arquivos, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/envio-1280-escuro.png"><img src="docs/imagens/envio-1280-escuro.png" alt="Formulário de envio de um episódio, ainda sem arquivos, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/envio-360-claro.png"><img src="docs/imagens/envio-360-claro.png" alt="Formulário de envio de um episódio, ainda sem arquivos, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/envio-360-escuro.png"><img src="docs/imagens/envio-360-escuro.png" alt="Formulário de envio de um episódio, ainda sem arquivos, 360 px, tema escuro" width="64"></a> |
+| **Pré-conferência com erro** | <a href="docs/imagens/conferencia-erro-1280-claro.png"><img src="docs/imagens/conferencia-erro-1280-claro.png" alt="Pré-conferência barrando um lote sem a página 3, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/conferencia-erro-1280-escuro.png"><img src="docs/imagens/conferencia-erro-1280-escuro.png" alt="Pré-conferência barrando um lote sem a página 3, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/conferencia-erro-360-claro.png"><img src="docs/imagens/conferencia-erro-360-claro.png" alt="Pré-conferência barrando um lote sem a página 3, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/conferencia-erro-360-escuro.png"><img src="docs/imagens/conferencia-erro-360-escuro.png" alt="Pré-conferência barrando um lote sem a página 3, 360 px, tema escuro" width="64"></a> |
+| **Pré-conferência sem erro** | <a href="docs/imagens/conferencia-ok-1280-claro.png"><img src="docs/imagens/conferencia-ok-1280-claro.png" alt="Pré-conferência de um lote válido, com aviso de corte da página 3, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/conferencia-ok-1280-escuro.png"><img src="docs/imagens/conferencia-ok-1280-escuro.png" alt="Pré-conferência de um lote válido, com aviso de corte da página 3, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/conferencia-ok-360-claro.png"><img src="docs/imagens/conferencia-ok-360-claro.png" alt="Pré-conferência de um lote válido, com aviso de corte da página 3, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/conferencia-ok-360-escuro.png"><img src="docs/imagens/conferencia-ok-360-escuro.png" alt="Pré-conferência de um lote válido, com aviso de corte da página 3, 360 px, tema escuro" width="64"></a> |
+| **Moderação · fila** | <a href="docs/imagens/moderacao-fila-1280-claro.png"><img src="docs/imagens/moderacao-fila-1280-claro.png" alt="Fila de revisões aguardando decisão, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/moderacao-fila-1280-escuro.png"><img src="docs/imagens/moderacao-fila-1280-escuro.png" alt="Fila de revisões aguardando decisão, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/moderacao-fila-360-claro.png"><img src="docs/imagens/moderacao-fila-360-claro.png" alt="Fila de revisões aguardando decisão, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/moderacao-fila-360-escuro.png"><img src="docs/imagens/moderacao-fila-360-escuro.png" alt="Fila de revisões aguardando decisão, 360 px, tema escuro" width="64"></a> |
+| **Moderação · decisão** | <a href="docs/imagens/moderacao-decisao-1280-claro.png"><img src="docs/imagens/moderacao-decisao-1280-claro.png" alt="Publicada e revisão lado a lado, na página que mudou, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/moderacao-decisao-1280-escuro.png"><img src="docs/imagens/moderacao-decisao-1280-escuro.png" alt="Publicada e revisão lado a lado, na página que mudou, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/moderacao-decisao-360-claro.png"><img src="docs/imagens/moderacao-decisao-360-claro.png" alt="Publicada e revisão lado a lado, na página que mudou, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/moderacao-decisao-360-escuro.png"><img src="docs/imagens/moderacao-decisao-360-escuro.png" alt="Publicada e revisão lado a lado, na página que mudou, 360 px, tema escuro" width="64"></a> |
+| **Estado das versões** | <a href="docs/imagens/moderacao-estado-1280-claro.png"><img src="docs/imagens/moderacao-estado-1280-claro.png" alt="Estado de cada versão do episódio, com a justificativa da recusada, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/moderacao-estado-1280-escuro.png"><img src="docs/imagens/moderacao-estado-1280-escuro.png" alt="Estado de cada versão do episódio, com a justificativa da recusada, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/moderacao-estado-360-claro.png"><img src="docs/imagens/moderacao-estado-360-claro.png" alt="Estado de cada versão do episódio, com a justificativa da recusada, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/moderacao-estado-360-escuro.png"><img src="docs/imagens/moderacao-estado-360-escuro.png" alt="Estado de cada versão do episódio, com a justificativa da recusada, 360 px, tema escuro" width="64"></a> |
+| **Leitor · lista** | <a href="docs/imagens/leitor-lista-1280-claro.png"><img src="docs/imagens/leitor-lista-1280-claro.png" alt="Episódios publicados com capa, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/leitor-lista-1280-escuro.png"><img src="docs/imagens/leitor-lista-1280-escuro.png" alt="Episódios publicados com capa, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/leitor-lista-360-claro.png"><img src="docs/imagens/leitor-lista-360-claro.png" alt="Episódios publicados com capa, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/leitor-lista-360-escuro.png"><img src="docs/imagens/leitor-lista-360-escuro.png" alt="Episódios publicados com capa, 360 px, tema escuro" width="64"></a> |
+| **Leitor · português** | <a href="docs/imagens/leitor-PORT-1280-claro.png"><img src="docs/imagens/leitor-PORT-1280-claro.png" alt="Leitor com os balões em português, 1280 px, tema claro" width="150"></a> | <a href="docs/imagens/leitor-PORT-1280-escuro.png"><img src="docs/imagens/leitor-PORT-1280-escuro.png" alt="Leitor com os balões em português, 1280 px, tema escuro" width="150"></a> | <a href="docs/imagens/leitor-PORT-360-claro.png"><img src="docs/imagens/leitor-PORT-360-claro.png" alt="Leitor com os balões em português, 360 px, tema claro" width="64"></a> | <a href="docs/imagens/leitor-PORT-360-escuro.png"><img src="docs/imagens/leitor-PORT-360-escuro.png" alt="Leitor com os balões em português, 360 px, tema escuro" width="64"></a> |
 
-| Moderação · fila | Moderação · comparação e decisão | Papel de demonstração |
-|---|---|---|
-| <img src="docs/imagens/moderacao-fila-1280-claro.png" alt="Fila de revisões aguardando decisão" width="320"> | <img src="docs/imagens/moderacao-decisao-1280-claro.png" alt="Página publicada e revisão lado a lado, com os botões de aprovar e recusar" width="320"> | <img src="docs/imagens/papel-1280-claro.png" alt="Escolha entre os papéis autor e moderador" width="320"> |
+O leitor troca de idioma por tela; além do português acima, em 360 px:
 
-| Leitor · lista | Leitor · português | Tema escuro · moderação |
-|---|---|---|
-| <img src="docs/imagens/leitor-lista-1280-claro.png" alt="Episódios publicados com capa" width="320"> | <img src="docs/imagens/leitor-PORT-1280-claro.png" alt="Leitor com os balões em português" width="320"> | <img src="docs/imagens/moderacao-decisao-1280-escuro.png" alt="Comparação de versões no tema escuro" width="320"> |
-
-No celular (360 px), sem rolagem horizontal:
-
-| Leitor · English, escuro | Leitor · 中文, claro | Pré-conferência com erro | Comparação de versões |
-|---|---|---|---|
-| <img src="docs/imagens/leitor-ENG-360-escuro.png" alt="Leitor em 360 px, balões em inglês, tema escuro" width="170"> | <img src="docs/imagens/leitor-ZHO-360-claro.png" alt="Leitor em 360 px, balões em chinês, tema claro" width="170"> | <img src="docs/imagens/conferencia-erro-360-claro.png" alt="Pré-conferência em 360 px mostrando o erro de numeração" width="170"> | <img src="docs/imagens/moderacao-decisao-360-claro.png" alt="Moderação em 360 px, versões empilhadas" width="170"> |
-
-Há ainda a lista de obras em 360 px e no tema escuro, e a pré-conferência nos temas e larguras restantes, em
-[`docs/imagens/`](docs/imagens/).
+| Leitor · English, escuro | Leitor · 中文, claro |
+|---|---|
+| <a href="docs/imagens/leitor-ENG-360-escuro.png"><img src="docs/imagens/leitor-ENG-360-escuro.png" alt="Leitor em 360 px, balões em inglês, tema escuro" width="170"></a> | <a href="docs/imagens/leitor-ZHO-360-claro.png"><img src="docs/imagens/leitor-ZHO-360-claro.png" alt="Leitor em 360 px, balões em chinês, tema claro" width="170"></a> |
 
 ## Como rodar
 
@@ -83,13 +84,13 @@ de arquivos adivinhar a leitura.
 
 ## Portões de qualidade
 
-Quatro comandos, rodados separados. Medidos em 04/12/2026, na árvore `a5f0b12` mais esta frente:
+Quatro comandos, rodados separados. Medidos em 07/12/2026, na árvore `96a1533` (a `main` `27ffd23` mais o script de capturas):
 
 ```bash
 npm run lint        # exit 0 e saída vazia
 npm run typecheck   # exit 0, TypeScript estrito
-npm test            # 342 testes de unidade (Vitest), 27 arquivos
-npm run e2e         # 27 testes de ponta a ponta (Playwright), contra o build de produção com seed e o build da demo somente leitura
+npm test            # 400 testes de unidade (Vitest), 30 arquivos
+npm run e2e         # 41 testes de ponta a ponta (Playwright), contra o build de produção com seed e o build da demo somente leitura
 ```
 
 O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pull request.
@@ -160,6 +161,14 @@ dados; quem abrir essa pasta fica só em leitura, mesmo que a execução esqueç
 seed, gerado no build e levado ao pacote do servidor. *Versão completa:* demo com dados isolados por visitante e
 envio ligado, depois de expirar e limitar as sessões de upload.
 
+**Visual "página de HQ impressa", com fontes locais e tokens nos dois temas.**
+*Porquê:* a arte dos autores é a protagonista e a interface fica em segundo plano, com quadros de borda grossa e
+sombra dura; o espaçamento entre cartões copia a sarjeta do corte. As fontes (Bangers, Archivo, Space Mono) são
+arquivos do repositório carregados por `next/font/local`, sem CDN nem download no build. Toda cor vem de token com
+par claro e escuro, tamanhos em `rem`, e estado nunca vai só por cor (selo com ícone e palavra). O guia completo
+(paleta, escala, contrastes) está em [`docs/GUIA_VISUAL.md`](docs/GUIA_VISUAL.md). *Versão completa:* auditoria de
+leitor de tela e de ampliação do texto a 140%.
+
 **Testes (Vitest e Playwright) e CI.**
 *Porquê:* a regra de negócio é testada em unidade (nomes, pré-conferência, corte, publicação, moderação,
 banco); os fluxos que dependem de navegador e do servidor de produção são testados de ponta a ponta,
@@ -168,14 +177,17 @@ portões em todo pull request. *Versão completa:* testes visuais por captura e 
 
 ## Números
 
-Medidos em 04/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem placa
-gráfica). O script rodou várias vezes no dia e os valores oscilam, então vão como intervalo:
+Medidos em 07/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem placa
+gráfica), na árvore `96a1533`. O script rodou três vezes nesse dia e os valores oscilam, então vão como intervalo:
 
-- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **65 a 79 ms**
-  (mediana de 10 amostras por rodada, 8 rodadas).
-- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 a 1,8 s** do
-  clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação.
-- **Suíte:** 342 testes de unidade e 27 de ponta a ponta, todos verdes.
+- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **64 a 71 ms**
+  (mediana de 10 amostras por rodada, 3 rodadas).
+- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 s** do
+  clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação (2 rodadas com vídeo, as duas
+  com 1,3 s).
+- **Suíte:** 400 testes de unidade e 41 de ponta a ponta, todos verdes.
+- **Vitrine:** 44 prints (11 telas × 4 combinações) e mais 2 do leitor por idioma; o GIF tem 3,94 MiB, 960 px,
+  8 quadros/s, 96 cores. A rodada completa do script leva cerca de 1 min 50 s, com o build.
 
 São medidas de uma máquina, não uma promessa de desempenho; servem para dar ordem de grandeza.
 
@@ -201,11 +213,13 @@ Os prints e o GIF não são feitos à mão: `scripts/capturas.ts` cria um `DATA_
 build, sobe o servidor de produção numa porta própria, dirige o Chromium com Playwright e apaga tudo no fim.
 
 ```bash
-npx tsx scripts/capturas.ts            # prints + GIF + medidas (leva ~1,5 min, inclui o build)
+npx tsx scripts/capturas.ts            # prints + GIF + medidas (leva ~1 min 50 s, inclui o build)
 npx tsx scripts/capturas.ts --sem-build --sem-gif   # só os prints, reaproveitando o .next
 ```
 
-- Os prints vão para `docs/imagens/` (1280 px e 360 px; claro e escuro), com paleta reduzida (`sharp`).
+- Os prints vão para `docs/imagens/` (11 telas × 1280 e 360 px × claro e escuro, `tela-LARGURA-tema.png`, mais o
+  leitor em inglês e em chinês), com paleta reduzida (`sharp`). O script apaga os prints antigos antes de gerar, então
+  não sobra arquivo órfão.
 - O fluxo é gravado com `recordVideo` do Playwright e convertido em GIF com `ffmpeg` (paleta própria,
   960 px de largura, abaixo de 5 MB; a taxa de quadros e as cores caem sozinhas se estourar). Precisa do
   `ffmpeg` no `PATH`.

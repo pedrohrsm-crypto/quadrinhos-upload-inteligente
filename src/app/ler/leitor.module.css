@@ -31,7 +31,6 @@
 .tituloEpisodio { font-size: var(--tipo-h2); overflow-wrap: anywhere; }
 
 .seletor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1); }
-.seletorRotulo { font-weight: 600; margin-right: var(--esp-1); }
 .idioma {
   display: inline-flex;
   align-items: center;

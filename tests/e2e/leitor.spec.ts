@@ -137,6 +137,12 @@ for (const tema of ["light", "dark"] as const) {
     await expect(inativa).toHaveText("中文");
     await expect(inativa).not.toHaveAttribute("aria-current", /.*/);
     await expect(inativa.locator("svg")).toHaveCount(0);
+    // WCAG 2.5.3 (Label in Name): o nome acessível de cada pílula contém o código visível.
+    const pilulas = page.getByRole("navigation", { name: "Idioma dos balões" }).getByRole("link");
+    for (const p of await pilulas.all()) {
+      const visivel = (await p.innerText()).trim();
+      expect((await p.getAttribute("aria-label")) ?? "", `pílula ${visivel}`).toContain(visivel);
+    }
     for (const pilula of [ativa, inativa]) {
       const caixa = await pilula.boundingBox();
       expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(43.9); // alvo de 2,75rem

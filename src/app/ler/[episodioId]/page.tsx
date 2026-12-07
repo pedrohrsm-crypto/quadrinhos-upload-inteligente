@@ -13,6 +13,11 @@ export const dynamic = "force-dynamic";
 /** Código escrito na pílula (o nome completo vai no `aria-label`, que é o nome acessível do link). */
 const CODIGO_DO_IDIOMA: Readonly<Record<Idioma, string>> = { PORT: "PT", ENG: "EN", ESP: "ES", ZHO: "中文" };
 
+/** Label in Name (WCAG 2.5.3): o nome acessível começa pelo código visível; "中文" já é o próprio nome. */
+function nomeAcessivel(i: Idioma): string {
+  return CODIGO_DO_IDIOMA[i] === NOME_DO_IDIOMA[i] ? NOME_DO_IDIOMA[i] : `${CODIGO_DO_IDIOMA[i]} · ${NOME_DO_IDIOMA[i]}`;
+}
+
 interface Props {
   params: Promise<{ episodioId: string }>;
   searchParams: Promise<{ idioma?: string | string[] }>;
@@ -46,7 +51,7 @@ export default async function LerEpisodio({ params, searchParams }: Props) {
               href={`/ler/${versao.episodio.id}?idioma=${i}`}
               className={estilos.idioma}
               aria-current={i === idioma ? "true" : undefined}
-              aria-label={NOME_DO_IDIOMA[i]}
+              aria-label={nomeAcessivel(i)}
               lang={LANG_DO_IDIOMA[i]}
             >
               {i === idioma ? <Icone nome="ok" /> : null}

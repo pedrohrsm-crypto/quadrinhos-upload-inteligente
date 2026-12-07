@@ -265,6 +265,12 @@ tr:last-child td { border-bottom: 0; }
 
 .marca:hover { text-decoration: underline; }
 
+/* 360 px: o menu sai do topo (fica fixo embaixo), então marca e botão de tema dividem a mesma linha. */
+@media (max-width: 47.99rem) {
+  .topo { flex-wrap: nowrap; }
+  .marca { min-width: 0; line-height: 1.25; }
+}
+
 .conteudo {
   max-width: calc(var(--largura-conteudo) + 2 * var(--margem-pagina));
   margin: 0 auto;

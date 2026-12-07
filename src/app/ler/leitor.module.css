@@ -1,16 +1,65 @@
-.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--espaco); grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
-.cartao { display: block; color: var(--cor-texto); text-decoration: none; border: 1px solid var(--cor-borda); border-radius: var(--raio); background: var(--cor-superficie); overflow: hidden; }
-.cartao:hover, .cartao:focus-visible { border-color: var(--cor-destaque); }
-.capa { position: relative; aspect-ratio: 2 / 3; background: var(--cor-borda); }
+/* Leitor (redesign V4, docs/GUIA_VISUAL.md). Toda cor vem dos tokens de globals.css; tamanhos em rem (px só para
+ * traço: borda, sombra dura e anel de foco). Os quadros são o primitivo Cartao; aqui só a grade da lista, as pílulas
+ * de idioma e a coluna de leitura. A arte é a protagonista: nada de retícula nem sombra atrás dos painéis. */
+
+.pagina { display: flex; flex-direction: column; gap: var(--sarjeta); }
+.pagina h1, .pagina p { margin: 0; }
+.cabecalho { display: flex; flex-direction: column; gap: var(--esp-1); }
+.suave { color: var(--cor-texto-suave); }
+
+/* ---------- Lista de episódios ---------- */
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sarjeta);
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+.item { padding: 0; overflow: hidden; }
+.cartao { display: block; color: var(--cor-texto); text-decoration: none; }
+.cartao:hover .titulo { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.2em; }
+.capa { position: relative; aspect-ratio: 2 / 3; background: var(--cor-fundo); border-bottom: var(--traco-quadro) solid var(--cor-borda); }
 .capa img { object-fit: cover; }
-.legenda { padding: 0.75rem; display: grid; gap: 0.125rem; }
-.obra { color: var(--cor-texto-suave); font-size: 0.875rem; }
+.legenda { padding: var(--esp-2); display: grid; gap: 0.25rem; }
+.obra { color: var(--cor-texto-suave); font-size: var(--tipo-pequeno); }
+.titulo { font-weight: 700; overflow-wrap: anywhere; }
 
-.seletor { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: var(--espaco) 0; }
-.idioma { padding: 0.5rem 0.875rem; border: 1px solid var(--cor-borda); border-radius: var(--raio); color: var(--cor-texto); text-decoration: none; background: var(--cor-superficie); }
-.idioma[aria-current="true"] { background: var(--cor-destaque); border-color: var(--cor-destaque); color: var(--cor-superficie); font-weight: 700; }
+/* ---------- Episódio: cabeçalho e controles mínimos ---------- */
+.voltar { display: inline-flex; align-items: center; min-height: var(--alvo-minimo); align-self: flex-start; font-weight: 700; }
+/* Título longo: no leitor o h1 usa o tamanho do h2 do guia e quebra em qualquer ponto (divergência registrada no PR). */
+.tituloEpisodio { font-size: var(--tipo-h2); overflow-wrap: anywhere; }
 
-.leitor { margin: 0 auto; max-width: 50rem; }
-.painel { position: relative; width: 100%; background: var(--cor-superficie); }
+.seletor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1); }
+.idioma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: var(--alvo-minimo);
+  min-height: var(--alvo-minimo);
+  padding: 0.25rem 1rem;
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio-balao);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.idioma:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+/* Ativa: fundo de balão, sublinhado grosso e marca de seleção — mais que cor — além do aria-current. */
+.idioma[aria-current="true"] {
+  background: var(--cor-balao);
+  color: var(--cor-sobre-balao);
+  border-color: var(--cor-sobre-balao);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.25em;
+}
+
+/* ---------- Coluna de leitura: fundo neutro (papel ou escuro), painéis colados como numa tira contínua ---------- */
+.leitor { margin: 0 auto; width: 100%; max-width: 50rem; background: var(--cor-fundo); }
+.painel { position: relative; width: 100%; background: var(--cor-fundo); }
 .painel img { display: block; }
-.fim { text-align: center; color: var(--cor-texto-suave); padding: var(--espaco); }
+.fim { text-align: center; color: var(--cor-texto-suave); }

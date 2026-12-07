@@ -1,0 +1,26 @@
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.125rem 0.75rem;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  font-size: var(--tipo-pequeno);
+  font-weight: 700;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.link { min-height: var(--alvo-minimo); padding-inline: 1rem; font-size: var(--tipo-corpo); }
+.link:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+
+.ativa {
+  background: var(--cor-balao);
+  color: var(--cor-sobre-balao);
+  border-color: var(--cor-sobre-balao);
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.25em;
+}

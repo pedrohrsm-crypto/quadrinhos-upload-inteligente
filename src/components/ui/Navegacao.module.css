@@ -1,0 +1,19 @@
+.menu { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* 360 px: barra fixa embaixo, quatro alvos iguais de 2,75rem de altura mínima. */
+@media (max-width: 47.99rem) {
+  .menu {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+    min-height: var(--altura-menu-inferior);
+    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px));
+    background: var(--cor-fundo);
+    border-top: var(--traco-quadro) solid var(--cor-borda);
+  }
+
+  .item { font-size: var(--tipo-pequeno); padding-inline: 0.25rem; }
+}

@@ -1,54 +1,283 @@
-/* Tokens de cor: todo valor de cor da interface vem daqui, com par no tema escuro. */
+/*
+ * Base visual do portal — docs/GUIA_VISUAL.md ("página de HQ impressa").
+ * Regra do projeto: toda cor da interface vem de um token daqui, com par nos dois temas; tamanhos em rem
+ * (px só para traço: borda, sombra dura e anel de foco). Nenhum CSS Module ou TSX tem cor literal.
+ *
+ * Tema: o padrão segue o sistema (`prefers-color-scheme`). O botão do topo grava o cookie `tema` e um script mínimo
+ * no <head> aplica `data-theme` antes da pintura. O bloco escuro aparece duas vezes (CSS não junta @media com
+ * seletor de atributo): os dois blocos têm de ficar idênticos — tests/unit/ui/contraste.test.ts confere isso.
+ */
+
+/* ---------- Tema claro (padrão) ---------- */
 :root {
-  --cor-fundo: #fafaf7;
+  color-scheme: light;
+  --cor-fundo: #fbf5ea;
   --cor-superficie: #ffffff;
-  --cor-texto: #1d1d1f;
-  --cor-texto-suave: #55555c;
-  --cor-borda: #d9d9de;
-  --cor-destaque: #b4231b;
-  --cor-sucesso: #1f7a3a;
-  --cor-alerta: #8a5a00;
-  --cor-erro: #b3261e;
-  --raio: 0.5rem;
-  --espaco: 1rem;
+  --cor-texto: #17131f;
+  --cor-texto-suave: #4a4256;
+  --cor-marca: #c2185b;
+  --cor-apoio: #0b6e8a;
+  --cor-balao: #ffd84d;
+  --cor-borda: #17131f;
+  --cor-sombra: #17131f;
+  --cor-sombra-destaque: #c2185b;
+  --cor-foco: #0b6e8a;
+  /* Texto sobre os fundos de marca e de balão (o par muda com o tema). */
+  --cor-sobre-marca: #ffffff;
+  --cor-sobre-balao: #17131f;
+  /* Espessura da borda de quadro: 3 px no claro, 2 px no escuro. */
+  --traco-quadro: 3px;
 }
 
+/* ---------- Tema escuro (par) ---------- */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --cor-fundo: #141416;
-    --cor-superficie: #1d1d21;
-    --cor-texto: #f1f1f3;
-    --cor-texto-suave: #b0b0b8;
-    --cor-borda: #34343b;
-    --cor-destaque: #ff6b5e;
-    --cor-sucesso: #5fd38a;
-    --cor-alerta: #f2c14e;
-    --cor-erro: #ff8a80;
+  :root:not([data-theme="claro"]) {
+    color-scheme: dark;
+    --cor-fundo: #17131f;
+    --cor-superficie: #221d2c;
+    --cor-texto: #fbf5ea;
+    --cor-texto-suave: #cfc6d9;
+    --cor-marca: #ff6fa3;
+    --cor-apoio: #5cd3f0;
+    --cor-balao: #ffd84d;
+    --cor-borda: #fbf5ea;
+    --cor-sombra: #fbf5ea;
+    --cor-sombra-destaque: #ff6fa3;
+    --cor-foco: #5cd3f0;
+    --cor-sobre-marca: #17131f;
+    --cor-sobre-balao: #17131f;
+    --traco-quadro: 2px;
   }
 }
 
+:root[data-theme="escuro"] {
+  color-scheme: dark;
+  --cor-fundo: #17131f;
+  --cor-superficie: #221d2c;
+  --cor-texto: #fbf5ea;
+  --cor-texto-suave: #cfc6d9;
+  --cor-marca: #ff6fa3;
+  --cor-apoio: #5cd3f0;
+  --cor-balao: #ffd84d;
+  --cor-borda: #fbf5ea;
+  --cor-sombra: #fbf5ea;
+  --cor-sombra-destaque: #ff6fa3;
+  --cor-foco: #5cd3f0;
+  --cor-sobre-marca: #17131f;
+  --cor-sobre-balao: #17131f;
+  --traco-quadro: 2px;
+}
+
+:root[data-theme="claro"] {
+  color-scheme: light;
+}
+
+/* ---------- Escalas (iguais nos dois temas) ---------- */
+:root {
+  /* Famílias: a segunda da pilha cobre o que o arquivo `latin` não tem (ver src/app/fontes/index.ts). */
+  --fonte-display: var(--fonte-bangers), var(--fonte-bangers-ext), Impact, "Arial Narrow Bold", sans-serif;
+  --fonte-corpo: var(--fonte-archivo), var(--fonte-archivo-ext), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-mono-pilha: var(--fonte-mono), var(--fonte-mono-ext), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Tipografia (base 16 px). */
+  --tipo-display: 3.5rem;
+  --tipo-h1: 2.75rem;
+  --tipo-h2: 2rem;
+  --tipo-h3: 1.25rem;
+  --tipo-subtitulo: 1.25rem;
+  --tipo-corpo: 1rem;
+  --tipo-pequeno: 0.875rem;
+  --tipo-mono: 0.9375rem;
+  --tipo-heroi: 2.5rem;
+
+  /* Espaçamento: base 0,5rem; a sarjeta (espaço entre quadros) é 1,5rem. */
+  --esp-1: 0.5rem;
+  --esp-2: 1rem;
+  --esp-3: 1.5rem;
+  --esp-4: 2rem;
+  --esp-5: 3rem;
+  --esp-6: 4rem;
+  --esp-7: 6rem;
+  --esp-8: 7rem;
+  --sarjeta: 1.5rem;
+  --margem-pagina: 1rem;
+  --largura-conteudo: 75rem;
+  --alvo-minimo: 2.75rem;
+
+  /* Raios: quadros retos; campo e botão até 0,25rem; balão 1rem. */
+  --raio-quadro: 0;
+  --raio-campo: 0.25rem;
+  --raio-balao: 1rem;
+
+  /* Sombras duras deslocadas (cor vem de token), sem sombra difusa. */
+  --sombra-comum: 4px 4px 0 var(--cor-sombra);
+  --sombra-destaque: 6px 6px 0 var(--cor-sombra-destaque);
+  --sombra-botao: 3px 3px 0 var(--cor-sombra);
+
+  /* Anel de foco: 3 px, afastamento 2 px. */
+  --foco-traco: 3px;
+  --foco-afastamento: 2px;
+
+  /* Barra de navegação inferior (360 px). */
+  --altura-menu-inferior: 3.5rem;
+}
+
+@media (min-width: 48rem) {
+  :root { --margem-pagina: 1.5rem; }
+}
+
+@media (min-width: 75rem) {
+  :root { --margem-pagina: 6rem; }
+}
+
+/* ---------- Nomes antigos (aliases de transição) ----------
+ * As telas de autor, moderação e leitor ainda usam estes nomes até as frentes V2–V4 as redesenharem; a V4 remove
+ * este bloco. Mapa do guia: destaque e erro → marca; sucesso → apoio; alerta → texto (o alerta é selo de contorno
+ * com ícone e palavra); raio → 0,25rem; espaço → 1rem. Definidos uma vez em :root, valem para os dois temas
+ * porque o var() é resolvido no mesmo elemento, depois da cascata do tema. */
+:root {
+  --cor-destaque: var(--cor-marca);
+  --cor-erro: var(--cor-marca);
+  --cor-sucesso: var(--cor-apoio);
+  --cor-alerta: var(--cor-texto);
+  --raio: 0.25rem;
+  --espaco: 1rem;
+}
+
+/* ---------- Base ---------- */
 * { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--fonte-corpo);
+  font-size: var(--tipo-corpo);
+  line-height: 1.5;
   background: var(--cor-fundo);
   color: var(--cor-texto);
-  line-height: 1.5;
 }
 
-.topo {
-  padding: var(--espaco);
-  border-bottom: 1px solid var(--cor-borda);
+h1, h2 {
+  font-family: var(--fonte-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 0 0 var(--esp-2);
+}
+
+h1 { font-size: var(--tipo-h1); line-height: 1.05; }
+h2 { font-size: var(--tipo-h2); line-height: 1.1; }
+
+h3 {
+  font-family: var(--fonte-corpo);
+  font-weight: 700;
+  font-size: var(--tipo-h3);
+  line-height: 1.3;
+  margin: 0 0 var(--esp-1);
+}
+
+p { margin: 0 0 var(--esp-2); }
+
+a {
+  color: var(--cor-apoio);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+}
+
+a:hover { text-decoration-thickness: 3px; }
+
+/* Anel de foco em todo elemento focável. */
+:focus-visible {
+  outline: var(--foco-traco) solid var(--cor-foco);
+  outline-offset: var(--foco-afastamento);
+}
+
+code, kbd, samp {
+  font-family: var(--fonte-mono-pilha);
+  font-size: var(--tipo-mono);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2px solid var(--cor-borda);
   background: var(--cor-superficie);
 }
 
-.topo { display: flex; flex-wrap: wrap; gap: var(--espaco); align-items: center; justify-content: space-between; }
+th {
+  font-weight: 700;
+  font-size: var(--tipo-pequeno);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  border-bottom: 2px solid var(--cor-borda);
+}
 
-.menu { display: flex; gap: var(--espaco); }
+th, td {
+  height: 3rem;
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+}
 
-.menu a { color: var(--cor-texto); }
+td { border-bottom: 1px solid var(--cor-borda); }
 
-.marca { color: var(--cor-destaque); font-weight: 700; text-decoration: none; }
+tr:last-child td { border-bottom: 0; }
 
-.conteudo { max-width: 72rem; margin: 0 auto; padding: var(--espaco); }
+/* Só leitores de tela: o texto existe, mas não ocupa lugar. */
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Casca: topo e conteúdo ---------- */
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-2);
+  padding: var(--esp-1) var(--margem-pagina);
+  background: var(--cor-fundo);
+  border-bottom: var(--traco-quadro) solid var(--cor-borda);
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  font-family: var(--fonte-mono-pilha);
+  font-weight: 700;
+  font-size: var(--tipo-pequeno);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--cor-apoio);
+}
+
+.marca:hover { text-decoration: underline; }
+
+.conteudo {
+  max-width: calc(var(--largura-conteudo) + 2 * var(--margem-pagina));
+  margin: 0 auto;
+  padding: var(--esp-3) var(--margem-pagina) var(--esp-5);
+}
+
+/* Com o menu fixo embaixo (telas estreitas), o conteúdo ganha folga para não ficar atrás dele. */
+@media (max-width: 47.99rem) {
+  .conteudo {
+    padding-bottom: calc(var(--altura-menu-inferior) + var(--esp-4) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

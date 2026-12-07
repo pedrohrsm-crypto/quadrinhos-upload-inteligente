@@ -1,0 +1,28 @@
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--alvo-minimo);
+  height: var(--alvo-minimo);
+  padding: 0;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 2px solid var(--cor-borda);
+  border-radius: var(--raio-campo);
+  box-shadow: var(--sombra-botao);
+  cursor: pointer;
+}
+
+.botao:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* Claro: mostra a lua (vai para o escuro). Escuro: mostra o sol (vai para o claro). */
+.sol { display: none; }
+.lua { display: inline-flex; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="claro"])) .sol { display: inline-flex; }
+  :global(:root:not([data-theme="claro"])) .lua { display: none; }
+}
+
+:global(:root[data-theme="escuro"]) .sol { display: inline-flex; }
+:global(:root[data-theme="escuro"]) .lua { display: none; }

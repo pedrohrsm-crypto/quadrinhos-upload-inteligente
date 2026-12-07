@@ -35,7 +35,7 @@ export default function Inicio() {
         ))}
       </ol>
 
-      <Balao titulo="Demonstração de portfólio">
+      <Balao role="none" titulo="Demonstração de portfólio">
         Não há login: o papel de autor ou de moderador é escolhido na tela “Papel” e fica num cookie deste navegador.
       </Balao>
     </>

@@ -53,6 +53,10 @@ describe("primitivos de interface", () => {
     expect(html(h(Balao, { role: "alert", titulo: "Erro", children: "Corrija" }))).toMatch(/role="alert"[\s\S]*Erro[\s\S]*Corrija/);
   });
 
+  test("Balao: role none para dica fixa (não disputa o papel note com a faixa da demonstração)", () => {
+    expect(html(h(Balao, { role: "none", children: "Dica" }))).toContain('role="none"');
+  });
+
   test("Etiqueta: link ativo tem aria-current=page; inativo não tem", () => {
     expect(html(h(Etiqueta, { href: "/autor", ativa: true, children: "Autor" }))).toContain('aria-current="page"');
     expect(html(h(Etiqueta, { href: "/ler", children: "Leitor" }))).not.toContain("aria-current");

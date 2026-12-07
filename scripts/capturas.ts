@@ -2,7 +2,7 @@
  * Capturas e GIF do README (`npx tsx scripts/capturas.ts`). Reproduzível do zero:
  *
  *  1. cria um `DATA_DIR` temporário, roda o seed e `npm run build`, sobe `npm start` numa porta própria;
- *  2. tira os prints em `docs/imagens/` (1280 e 360 px; tema claro e escuro onde faz diferença);
+ *  2. tira os prints (todas as telas da D7, 1280 e 360 px, claro e escuro) numa pasta temporária e, no fim, troca os de `docs/imagens/`;
  *  3. grava um vídeo do fluxo inteiro (Playwright `recordVideo`) e o converte em `docs/imagens/fluxo.gif` com ffmpeg;
  *  4. mede o corte em painéis e imprime os números (com data) para o README.
  *
@@ -20,10 +20,12 @@ import { gerarFixtures } from "./fixtures";
 
 const RAIZ = process.cwd();
 const IMAGENS = path.join(RAIZ, "docs", "imagens");
+/** Onde os prints e o GIF nascem (pasta temporária); só no fim a rodada inteira troca `IMAGENS`, e uma falha no meio não apaga nada. */
+let SAIDA = IMAGENS;
 const argumentos = process.argv.slice(2);
 const PORTA = Number(argumentos.find((a) => a.startsWith("--porta="))?.split("=")[1] ?? 3200);
 const BASE = `http://127.0.0.1:${PORTA}`;
-const LIMITE_DO_GIF = 5 * 1024 * 1024;
+const LIMITE_DO_GIF = 3 * 1024 * 1024;
 const ROTULO_ENVIO = "Escolha as páginas, as camadas de balões e a capa";
 
 type Tema = "claro" | "escuro";
@@ -199,7 +201,7 @@ interface Impressao {
 }
 
 async function gravar(page: Page, p: Impressao, opcoes: { paginaInteira?: boolean } = {}): Promise<string> {
-  const arquivo = path.join(IMAGENS, `${p.nome}.png`);
+  const arquivo = path.join(SAIDA, `${p.nome}.png`);
   const bruto = await page.screenshot({ fullPage: opcoes.paginaInteira ?? false });
   // Paleta reduzida: a imagem fica perceptivelmente igual e várias vezes menor no repositório.
   await sharp(bruto).png({ palette: true, quality: 85, compressionLevel: 9 }).toFile(arquivo);
@@ -291,14 +293,17 @@ async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
       await page.goto(url("/moderacao"));
       await page.getByRole("heading", { name: "Fila de moderação" }).waitFor();
     }, true);
+    // Rola até a página 2, a que o autor recolori, para o print mostrar a publicada e a revisão dessa página (lado a lado em
+    // 1280 px; empilhadas em 360 px, onde a viewport é mais alta para caberem as duas artes). Os botões Aprovar e Recusar
+    // ficam depois de todas as páginas e aparecem no print `moderacao-estado`/no GIF, não aqui.
     await imprimir(moderador, marca("moderacao-decisao"), async (page) => {
       await page.goto(url("/moderacao"));
       await page.getByRole("row").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar/ }).click();
       await page.getByRole("button", { name: "Aprovar e publicar" }).waitFor();
       await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
-      // Rola até a página 2, a que o autor recolori: o print mostra a diferença, não só o cabeçalho.
+      if (tela !== DESKTOP) await page.setViewportSize({ width: tela.largura, height: 1500 });
       await page.getByRole("heading", { name: /^Página 2/ }).evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await exigirCamadasDaComparacao(page, 20_000, tela === DESKTOP ? 2 : 1); // falha o script se faltar balão
+      await exigirCamadasDaComparacao(page); // 2 artes (publicada e revisão) com camada, também em 360 px; falha o script se faltar balão
     });
     await imprimir(moderador, marca("moderacao-estado"), async (page) => {
       await page.goto(url(`/moderacao/estado/${idPublicado}`));
@@ -323,7 +328,7 @@ async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
 
 const VIDEO: Tela = { largura: 960, altura: 600 };
 
-async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number }> {
+async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number; erroAparece: number }> {
   const ctx = await browser.newContext({
     baseURL: BASE,
     locale: "pt-BR",
@@ -331,6 +336,7 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
     recordVideo: { dir: pastaDoVideo, size: { width: VIDEO.largura, height: VIDEO.altura } },
   });
   const page = await ctx.newPage();
+  const inicioDoVideo = Date.now(); // o vídeo começa com a página
   const url = (caminho: string) => `${BASE}${caminho}`;
   const escolherPapel = async (nome: "autor" | "moderador") => {
     await page.goto(url("/papel"));
@@ -348,8 +354,11 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   await page.getByLabel(ROTULO_ENVIO).waitFor();
   await pausa(800);
   await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.comBuraco);
-  await page.getByText("Falta a página 3").waitFor();
-  await pausa(2200);
+  const erro = page.getByText("Falta a página 3");
+  await erro.waitFor();
+  await erro.scrollIntoViewIfNeeded(); // o selo ERRO e o "Publicar" desabilitado entram no quadro, não só o topo da página
+  const erroAparece = (Date.now() - inicioDoVideo) / 1000;
+  await pausa(2600);
   await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.valido);
   await page.getByText("Pelo menos 6 painéis").waitFor();
   await pausa(1600);
@@ -422,10 +431,10 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   const video = page.video();
   await ctx.close(); // o vídeo só é finalizado ao fechar o contexto
   if (!video) throw new Error("O Playwright não gravou o vídeo.");
-  return { arquivo: await video.path(), publicacaoMs };
+  return { arquivo: await video.path(), publicacaoMs, erroAparece };
 }
 
-/** Converte o vídeo em GIF com paleta própria; reduz taxa e cores até caber em ~5 MB. */
+/** Converte o vídeo em GIF com paleta própria; reduz taxa e cores até caber em ~3 MiB. */
 function converterEmGif(video: string, destino: string): string {
   const tentativas = [
     { fps: 8, cores: 96, largura: 960 },
@@ -437,9 +446,9 @@ function converterEmGif(video: string, destino: string): string {
     const filtro = `fps=${t.fps},scale=${t.largura}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${t.cores}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-vf", filtro, "-loop", "0", destino], { stdio: ["ignore", "ignore", "inherit"] });
     const tamanho = statSync(destino).size;
-    if (tamanho <= LIMITE_DO_GIF) return `${path.relative(RAIZ, destino)} · ${(tamanho / 1024 / 1024).toFixed(2)} MiB · ${t.largura} px · ${t.fps} quadros/s · ${t.cores} cores`;
+    if (tamanho <= LIMITE_DO_GIF) return `docs/imagens/${path.basename(destino)} · ${(tamanho / 1024 / 1024).toFixed(2)} MiB · ${t.largura} px · ${t.fps} quadros/s · ${t.cores} cores`;
   }
-  throw new Error("Nem a menor configuração coube em 5 MB; encurte o roteiro do vídeo.");
+  throw new Error("Nem a menor configuração coube em 3 MiB; encurte o roteiro do vídeo.");
 }
 
 // ---------- medidas ----------
@@ -482,11 +491,12 @@ async function montarLotes(raiz: string): Promise<Lotes> {
   return { valido, comBuraco, revisao };
 }
 
-/** Apaga os prints (e o GIF, se vai ser regerado) da rodada anterior: o que não sai do roteiro não fica órfão. */
-function limparImagensAntigas(comGif: boolean): void {
+/** Troca as imagens de `docs/imagens/` pelas da rodada: o que não sai do roteiro não fica órfão, e uma rodada que falha deixa as antigas. */
+function trocarImagens(comGif: boolean): void {
   for (const arquivo of readdirSync(IMAGENS)) {
     if (arquivo.endsWith(".png") || (comGif && arquivo.endsWith(".gif"))) rmSync(path.join(IMAGENS, arquivo));
   }
+  for (const arquivo of readdirSync(SAIDA)) copyFileSync(path.join(SAIDA, arquivo), path.join(IMAGENS, arquivo));
 }
 
 // ---------- principal ----------
@@ -499,27 +509,33 @@ async function principal(): Promise<void> {
   let browser: Browser | undefined;
   try {
     mkdirSync(IMAGENS, { recursive: true });
-    limparImagensAntigas(!argumentos.includes("--sem-gif"));
+    SAIDA = path.join(dados, "imagens"); // nada em `docs/imagens/` muda até a rodada inteira terminar
+    mkdirSync(SAIDA, { recursive: true });
     console.log(`Dados temporários: ${dados}`);
     rodar("npm", ["run", "--silent", "seed"], env);
     if (!argumentos.includes("--sem-build")) rodar("npm", ["run", "--silent", "build"], env);
     servidor = await subirServidor(env);
     // Chromium completo em modo headless novo, com `--lang`: o headless-shell padrão não traduz a interface nativa
     // (o botão do campo de arquivo sairia "Choose Files" nos prints, mesmo com `locale: "pt-BR"` no contexto).
-    browser = await chromium.launch({ headless: false, args: ["--headless=new", "--lang=pt-BR"], env: { ...process.env, LANGUAGE: "pt_BR" } });
+    browser = await chromium.launch({ headless: false, args: ["--headless=new", "--lang=pt-BR", "--hide-scrollbars"], env: { ...process.env, LANGUAGE: "pt_BR" } });
 
     const prints = await tirarPrints(browser, fixtures);
     console.log(`Prints (${prints.length}):\n  ${prints.join("\n  ")}`);
 
     let gif = "não gerado (--sem-gif)";
     let publicacaoMs = Number.NaN;
+    let erroDoGif = Number.NaN;
     if (!argumentos.includes("--sem-gif")) {
       const pastaDoVideo = path.join(dados, "video");
       const fluxo = await gravarFluxo(browser, fixtures, pastaDoVideo);
       publicacaoMs = fluxo.publicacaoMs;
-      gif = converterEmGif(fluxo.arquivo, path.join(IMAGENS, "fluxo.gif"));
+      erroDoGif = fluxo.erroAparece;
+      gif = converterEmGif(fluxo.arquivo, path.join(SAIDA, "fluxo.gif"));
     }
     console.log(`GIF: ${gif}`);
+    if (!Number.isNaN(erroDoGif)) console.log(`  o selo ERRO da conferência aparece em ~${erroDoGif.toFixed(1)} s do vídeo e fica ~2,6 s na tela`);
+    // Rodada completa: troca os prints (e o GIF, se foi regerado) de `docs/imagens/` pelos novos.
+    trocarImagens(!argumentos.includes("--sem-gif"));
 
     // Medidas para o README (a data sai do relógio desta execução).
     const corte = await medirCorte(fixtures.valido.find((f) => f.endsWith("003.webp")) as string);

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AlternarTema, SCRIPT_DO_TEMA } from "@/components/ui/AlternarTema";
+import { Navegacao } from "@/components/ui/Navegacao";
 import { emModoDemo } from "@/lib/demo";
 import estilosDemo from "./demo.module.css";
+import { classesDasFontes } from "./fontes";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +14,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR">
+    // `data-theme` é posto pelo script do <head> antes da hidratação: o aviso de diferença é esperado e só vale aqui.
+    <html lang="pt-BR" className={classesDasFontes} suppressHydrationWarning>
+      <head>
+        {/* Aplica o tema salvo no cookie `tema` antes da pintura; sem cookie, vale o do sistema. Não torna as rotas dinâmicas. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_DO_TEMA }} />
+      </head>
       <body>
         {emModoDemo() ? (
           <p className={estilosDemo.faixa} role="note">
@@ -19,13 +27,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </p>
         ) : null}
         <header className="topo">
-          <Link href="/" className="marca">Quadrinhos · Portal do autor</Link>
-          <nav aria-label="Principal" className="menu">
-            <Link href="/autor">Autor</Link>
-            <Link href="/moderacao">Moderação</Link>
-            <Link href="/ler">Leitor</Link>
-            <Link href="/papel">Papel</Link>
-          </nav>
+          <Link href="/" className="marca">Quadrinhos · Upload inteligente</Link>
+          <Navegacao />
+          <AlternarTema />
         </header>
         <main className="conteudo">{children}</main>
       </body>

@@ -1,7 +1,7 @@
 # Board — quadrinhos-upload-inteligente
 
 > Quadro mantido pelo PM (único escritor). Fonte: issues `frente` + labels `em-execucao`/`em-integracao`/`bloqueado` + milestones das sprints.
-> **Atualizado em:** 2026-12-04 08:10 UTC · **Estado:** MVP pronto (M3 cumprido em 04-Dez, antes da data-alvo de 17-Dez) · **WIP:** Execução 0 · Integração 0
+> **Atualizado em:** 2026-12-06 09:30 UTC · **Estado:** MVP pronto (M3 em 04-Dez); fase 2 — redesign visual aberta (milestone "Redesign visual (2026-S50)", guia em `docs/GUIA_VISUAL.md`) · **WIP:** Execução 1 (V1) · Integração 0 · limite da fase: 1 frente ativa (D5)
 > **Demo:** https://quadrinhos-upload-inteligente.vercel.app (somente leitura)
 
 | # | Frente | Coluna | Sprint | PR (merge commit) | Rodadas de revisão |
@@ -17,6 +17,15 @@
 | #23 | endurecimento | Concluída | 2026-S50 | #25 (`f58dbdf`) | 1 |
 | #11 | F8 readme-e-demo | Concluída | 2026-S50 | #27 (`01adac5`) | 4 |
 | #28 | demo-somente-leitura | Concluída | 2026-S50 | #29 (`a5f0b12`) | 2 |
+
+## Fase 2 — Redesign visual (uma frente por vez)
+| # | Frente | Coluna | PR (merge commit) | Rodadas de revisão |
+|---|---|---|---|---|
+| #34 | V1 redesign-base | Execução | — | — |
+| #35 | V2 redesign-autor | Pronta (espera V1) | — | — |
+| #36 | V3 redesign-moderacao | Pronta (espera V2) | — | — |
+| #37 | V4 redesign-leitor | Pronta (espera V3) | — | — |
+| #38 | V5 redesign-vitrine | Pronta (espera V4) | — | — |
 
 ## Abertos (versão completa, fora do MVP)
 | # | Item | Tipo |

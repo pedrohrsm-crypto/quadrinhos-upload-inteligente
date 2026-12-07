@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Balao } from "@/components/ui/Balao";
+import { Cartao } from "@/components/ui/Cartao";
+import { Etiqueta } from "@/components/ui/Etiqueta";
 import { obterBanco } from "@/lib/db/conexao";
 import { obterVersao } from "@/lib/db/repositorio";
 import { IDIOMAS, NOME_DO_IDIOMA, type Idioma, type PaginaLida } from "@/lib/db/tipos";
@@ -27,9 +30,9 @@ function Miniatura({ pagina, idioma, rotulo }: { pagina: PaginaLida | null; idio
   const camada = idioma ? pagina.camadas[idioma] : undefined;
   return (
     <div className={estilos.miniatura} style={{ aspectRatio: `${pagina.largura} / ${pagina.altura}` }}>
-      <Image src={urlDoArquivo(pagina.arteCaminho)} alt={`${rotulo}, página ${pagina.numero}`} fill sizes="(min-width: 50rem) 22rem, 45vw" unoptimized />
+      <Image src={urlDoArquivo(pagina.arteCaminho)} alt={`${rotulo}, página ${pagina.numero}`} fill sizes="(min-width: 48rem) 22rem, 100vw" unoptimized />
       {camada && idioma ? (
-        <Image src={urlDoArquivo(camada)} alt={`Balões em ${NOME_DO_IDIOMA[idioma]}`} fill sizes="(min-width: 50rem) 22rem, 45vw" unoptimized />
+        <Image src={urlDoArquivo(camada)} alt={`Balões em ${NOME_DO_IDIOMA[idioma]}`} fill sizes="(min-width: 48rem) 22rem, 100vw" unoptimized />
       ) : null}
     </div>
   );
@@ -57,56 +60,74 @@ export default async function RevisarVersao({ params, searchParams }: Props) {
 
   return (
     <article aria-labelledby="titulo-revisao" className={estilos.pagina}>
-      <p>
-        <Link href="/moderacao">← Fila de moderação</Link>
-      </p>
+      <Link href="/moderacao" className={estilos.voltar}>
+        ← Fila de moderação
+      </Link>
       <h1 id="titulo-revisao">{titulo}</h1>
-      <EstadoDaRevisao versao={revisao.versao} />
-      {revisao.versao.notaDoAutor ? <p className={estilos.nota}>Nota do autor: {revisao.versao.notaDoAutor}</p> : null}
-      <p className={estilos.resumo}>{resumoDasMudancas(paginas)}</p>
+      <Cartao className={estilos.bloco}>
+        <EstadoDaRevisao versao={revisao.versao} />
+        {revisao.versao.notaDoAutor ? (
+          <Balao role="none" titulo="Nota do autor">
+            {revisao.versao.notaDoAutor}
+          </Balao>
+        ) : null}
+        <p className={estilos.resumo}>{resumoDasMudancas(paginas)}</p>
+      </Cartao>
 
-      {disponiveis.length > 0 ? (
-        <nav aria-label="Idioma dos balões na comparação" className={estilos.idiomas}>
-          {disponiveis.map((i) => (
-            <Link key={i} href={`/moderacao/${versaoId}?idioma=${i}`} aria-current={i === idioma ? "true" : undefined}>
-              {NOME_DO_IDIOMA[i]}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      <section aria-labelledby="titulo-comparacao" className={estilos.bloco}>
+        <h2 id="titulo-comparacao">Publicada e revisão</h2>
+        {disponiveis.length > 0 ? (
+          <nav aria-label="Idioma dos balões na comparação" className={estilos.idiomas}>
+            {disponiveis.map((i) => (
+              <Etiqueta key={i} href={`/moderacao/${versaoId}?idioma=${i}`} ativa={i === idioma}>
+                {NOME_DO_IDIOMA[i]}
+              </Etiqueta>
+            ))}
+          </nav>
+        ) : null}
 
-      <ol className={estilos.comparacao} aria-label="Páginas: publicada e revisão lado a lado">
-        {paginas.map((p) => (
-          <li key={p.numero} className={estilos.linhaDaComparacao} data-mudou={p.mudancas.length > 0 ? "sim" : "nao"}>
-            <h2 className={estilos.tituloDaPagina}>
-              Página {p.numero}
-              {p.mudancas.length > 0 ? <span className={estilos.mudou}> · mudou</span> : <span className={estilos.igual}> · igual</span>}
-            </h2>
-            {p.mudancas.length > 0 ? (
-              <ul className={estilos.mudancas}>
-                {p.mudancas.map((m) => (
-                  <li key={m}>{m}</li>
-                ))}
-              </ul>
-            ) : null}
-            <div className={estilos.lado}>
-              <figure>
-                <figcaption>{publicada ? `Publicada (versão ${publicada.versao.numero})` : "Sem versão publicada"}</figcaption>
-                <Miniatura pagina={p.publicada} idioma={idioma} rotulo="Versão publicada" />
-              </figure>
-              <figure>
-                <figcaption>Revisão (versão {revisao.versao.numero})</figcaption>
-                <Miniatura pagina={p.revisao} idioma={idioma} rotulo="Revisão" />
-              </figure>
-            </div>
-          </li>
-        ))}
-      </ol>
+        <ol className={estilos.comparacao} aria-label="Páginas: publicada e revisão lado a lado">
+          {paginas.map((p) => {
+            const mudou = p.mudancas.length > 0;
+            return (
+              <li key={p.numero} className={estilos.paginaComparada} data-mudou={mudou ? "sim" : "nao"}>
+                <div className={estilos.cabecaDaPagina}>
+                  <h3>Página {p.numero}</h3>
+                  <Etiqueta ativa={mudou}>{mudou ? "Mudou" : "Igual"}</Etiqueta>
+                </div>
+                {mudou ? (
+                  <ul className={estilos.mudancas}>
+                    {p.mudancas.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className={estilos.lado}>
+                  <Cartao className={estilos.quadro}>
+                    <figure className={estilos.figura}>
+                      <figcaption>{publicada ? `Publicada (versão ${publicada.versao.numero})` : "Sem versão publicada"}</figcaption>
+                      <Miniatura pagina={p.publicada} idioma={idioma} rotulo="Versão publicada" />
+                    </figure>
+                  </Cartao>
+                  <Cartao className={estilos.quadro} destaque={mudou}>
+                    <figure className={estilos.figura}>
+                      <figcaption>Revisão (versão {revisao.versao.numero})</figcaption>
+                      <Miniatura pagina={p.revisao} idioma={idioma} rotulo="Revisão" />
+                    </figure>
+                  </Cartao>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
       {pendente ? (
         <FormularioDeDecisao versaoId={versaoId} versaoNumero={revisao.versao.numero} />
       ) : (
-        <p>Esta versão não está na fila: não há decisão a tomar.</p>
+        <Cartao>
+          <p>Esta versão não está na fila: não há decisão a tomar.</p>
+        </Cartao>
       )}
     </article>
   );

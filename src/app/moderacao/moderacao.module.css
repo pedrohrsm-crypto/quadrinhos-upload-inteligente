@@ -1,105 +1,68 @@
-.fila, .simples, .comparacao { list-style: none; padding: 0; margin: var(--espaco) 0; display: grid; gap: var(--espaco); }
+/* Telas de moderação (redesign V3, docs/GUIA_VISUAL.md). Toda cor vem dos tokens de globals.css; tamanhos em rem
+ * (px só para traço: borda, sombra dura, anel de foco). Quadros, selos, botões, campo e tabela são primitivos de
+ * src/components/ui; aqui só a grade e o que é próprio destas telas: comparação publicada × revisão. */
 
-.cartao {
-  padding: var(--espaco);
-  border: 0.0625rem solid var(--cor-borda);
-  border-radius: var(--raio);
-  background: var(--cor-superficie);
-}
-
-.cartao > p { margin: 0.25rem 0; }
-
-.tituloDoCartao { margin: 0 0 0.5rem; font-size: 1.125rem; }
-
+.pagina { display: flex; flex-direction: column; gap: var(--sarjeta); }
+.pagina > * { min-width: 0; } /* a tabela rola dentro da própria região, sem alargar a página */
+.pagina h1, .pagina h2, .pagina h3, .pagina p { margin: 0; }
+.suave { color: var(--cor-texto-suave); }
+.pequeno { font-size: var(--tipo-pequeno); line-height: 1.45; }
 .resumo { font-weight: 700; }
 
-.nota { color: var(--cor-texto-suave); }
+.voltar { display: inline-flex; align-items: center; min-height: var(--alvo-minimo); align-self: flex-start; font-weight: 700; }
 
-.acao { display: inline-block; margin-top: 0.5rem; color: var(--cor-destaque); font-weight: 700; }
+.bloco { display: flex; flex-direction: column; gap: var(--esp-2); }
+.bloco h2 { font-size: var(--tipo-h2); }
 
-.aviso {
-  padding: 0.5rem var(--espaco);
-  border-left: 0.25rem solid var(--cor-sucesso);
-  background: var(--cor-superficie);
+/* ---------- Fila (tabela) ---------- */
+.nowrap { white-space: nowrap; }
+.episodio { font-weight: 700; }
+.celulaAcao { position: relative; padding-block: 0.125rem; white-space: nowrap; } /* 2,75rem do botão + 0,25rem = linha de 3rem; relative mantém o texto só-leitor do botão dentro da região rolável */
+.empilhado { display: flex; flex-direction: column; gap: 0.125rem; }
+
+/* ---------- Lista simples (acompanhar o estado) ---------- */
+.simples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.simples li { border-top: 1px solid var(--cor-borda); }
+.simples li:first-child { border-top: 0; }
+.simples a { display: inline-flex; align-items: center; min-height: var(--alvo-minimo); overflow-wrap: anywhere; }
+
+.versoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sarjeta); }
+
+/* ---------- Idiomas (pílulas com o nome escrito) ---------- */
+.idiomas { display: flex; flex-wrap: wrap; gap: var(--esp-1); }
+
+/* ---------- Comparação: dois quadros lado a lado (empilham em tela estreita) ---------- */
+.comparacao { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sarjeta); }
+.paginaComparada { display: flex; flex-direction: column; gap: var(--esp-2); }
+.cabecaDaPagina { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
+.cabecaDaPagina h3 { margin: 0; }
+.mudancas { margin: 0; padding-left: 1.25rem; }
+
+.lado { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sarjeta); }
+@media (min-width: 48rem) {
+  .lado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.idiomas { display: flex; flex-wrap: wrap; gap: var(--espaco); margin: var(--espaco) 0; }
+.quadro { min-width: 0; }
+.figura { margin: 0; display: flex; flex-direction: column; gap: var(--esp-1); min-width: 0; }
+.figura figcaption { font-weight: 700; }
 
-.idiomas a { color: var(--cor-texto); }
-
-.idiomas a[aria-current="true"] { color: var(--cor-destaque); font-weight: 700; }
-
-.linhaDaComparacao {
-  padding: var(--espaco);
-  border: 0.0625rem solid var(--cor-borda);
-  border-radius: var(--raio);
-  background: var(--cor-superficie);
-}
-
-.linhaDaComparacao[data-mudou="sim"] { border-left: 0.25rem solid var(--cor-alerta); }
-
-.tituloDaPagina { margin: 0 0 0.5rem; font-size: 1rem; }
-
-.mudou { color: var(--cor-alerta); }
-
-.igual { color: var(--cor-texto-suave); font-weight: 400; }
-
-.mudancas { margin: 0 0 0.5rem; padding-left: 1.25rem; }
-
-.lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espaco); }
-
-.lado figure { margin: 0; min-width: 0; }
-
-.lado figcaption { font-size: 0.875rem; color: var(--cor-texto-suave); margin-bottom: 0.25rem; }
-
-.miniatura { position: relative; width: 100%; max-width: 22rem; border: 0.0625rem solid var(--cor-borda); }
-
+.miniatura { position: relative; width: 100%; max-width: 22rem; border: 2px solid var(--cor-borda); background: var(--cor-fundo); }
 .miniatura img { object-fit: contain; }
 
 .vazia {
   display: grid;
   place-items: center;
   min-height: 6rem;
-  border: 0.0625rem dashed var(--cor-borda);
+  padding: var(--esp-2);
+  border: 2px dashed var(--cor-borda);
   color: var(--cor-texto-suave);
+  text-align: center;
 }
 
-.decisao { display: grid; gap: 0.5rem; max-width: 40rem; margin-top: calc(2 * var(--espaco)); }
-
-.rotulo { font-weight: 700; }
-
-.campo {
-  width: 100%;
-  padding: 0.5rem;
-  font: inherit;
-  color: var(--cor-texto);
-  background: var(--cor-fundo);
-  border: 0.0625rem solid var(--cor-borda);
-  border-radius: var(--raio);
-}
-
-.campo[aria-invalid="true"] { border-color: var(--cor-erro); }
-
-.campo:focus-visible, .aprovar:focus-visible, .recusar:focus-visible { outline: 0.1875rem solid var(--cor-destaque); outline-offset: 0.125rem; }
-
-.erro { margin: 0; color: var(--cor-erro); font-weight: 700; }
-
-.botoes { display: flex; flex-wrap: wrap; gap: var(--espaco); }
-
-.aprovar, .recusar {
-  padding: 0.5rem var(--espaco);
-  font: inherit;
-  font-weight: 700;
-  border-radius: var(--raio);
-  cursor: pointer;
-  background: var(--cor-superficie);
-}
-
-.aprovar { color: var(--cor-sucesso); border: 0.125rem solid var(--cor-sucesso); }
-
-.recusar { color: var(--cor-erro); border: 0.125rem solid var(--cor-erro); }
-
-.aprovar:disabled, .recusar:disabled { opacity: 0.6; cursor: progress; }
-
-/* Links das telas de moderação sempre com cor de token (sem o azul padrão do navegador). */
-.pagina a { color: var(--cor-destaque); }
+/* ---------- Decisão ---------- */
+.decisao { display: flex; flex-direction: column; gap: var(--esp-2); max-width: 40rem; }
+.decisao h2 { font-size: var(--tipo-h2); }
+.formulario { display: flex; flex-direction: column; gap: var(--esp-2); }
+form.formulario > * { margin-bottom: 0; } /* o Campo traz margem própria; o espaçamento vem do gap */
+.botoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }

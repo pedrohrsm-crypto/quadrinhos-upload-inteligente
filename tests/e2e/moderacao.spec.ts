@@ -187,12 +187,60 @@ test("moderador aprova outra revisão: o leitor passa a mostrar a versão nova",
   await expect(page.locator('[data-estado="substituida"]').first()).toBeVisible();
 });
 
-test("360 px: a comparação lado a lado não rola na horizontal", async ({ page, context }) => {
+test("360 px: a comparação lado a lado não rola na horizontal e os quadros empilham", async ({ page, context }) => {
   const { versaoId } = comBanco((db) => revisaoPendente(db, episodioPorTitulo(db, "A primeira luz"), "e2e: 360 px"));
   await definirPapel(context, "moderador");
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(`/moderacao/${versaoId}`);
   await expect(page.getByRole("button", { name: "Aprovar e publicar" })).toBeVisible();
+  const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
+  expect(larguras.rolavel).toBeLessThanOrEqual(larguras.janela);
+
+  // Os dois quadros da primeira página ficam um embaixo do outro (mesma coluna, o segundo abaixo do primeiro).
+  const quadros = page.getByRole("list", { name: "Páginas: publicada e revisão lado a lado" }).locator("figure").first();
+  const publicada = await quadros.boundingBox();
+  const revisao = await page.getByRole("list", { name: "Páginas: publicada e revisão lado a lado" }).locator("figure").nth(1).boundingBox();
+  expect(publicada).not.toBeNull();
+  expect(revisao).not.toBeNull();
+  expect(Math.abs(revisao!.x - publicada!.x)).toBeLessThan(2);
+  expect(revisao!.y).toBeGreaterThan(publicada!.y + publicada!.height - 1);
+});
+
+test("1280 px: publicada e revisão lado a lado, um ao lado do outro", async ({ page, context }) => {
+  const { versaoId } = comBanco((db) => revisaoPendente(db, episodioPorTitulo(db, "A primeira luz"), "e2e: 1280 px"));
+  await definirPapel(context, "moderador");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/moderacao/${versaoId}`);
+  const figuras = page.getByRole("list", { name: "Páginas: publicada e revisão lado a lado" }).locator("figure");
+  const publicada = await figuras.nth(0).boundingBox();
+  const revisao = await figuras.nth(1).boundingBox();
+  expect(revisao!.x).toBeGreaterThan(publicada!.x + publicada!.width - 1);
+  expect(Math.abs(revisao!.y - publicada!.y)).toBeLessThan(2);
+});
+
+test("fila em tabela: cabeçalho semântico (th scope=col) e linhas de 3rem; a 360 px a página não rola", async ({ page, context }) => {
+  comBanco((db) => revisaoPendente(db, episodioPorTitulo(db, "A primeira luz"), ""));
+  await definirPapel(context, "moderador");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/moderacao");
+  const tabela = page.getByRole("table", { name: "Revisões pendentes" });
+  const cabecalhos = tabela.locator("thead th");
+  expect(await cabecalhos.count()).toBeGreaterThan(0);
+  expect(await cabecalhos.evaluateAll((ths) => ths.every((th) => th.getAttribute("scope") === "col"))).toBe(true);
+  const linhas = tabela.locator("tbody tr");
+  expect(await linhas.count()).toBeGreaterThan(0);
+  const medidas = await linhas.evaluateAll((trs) =>
+    trs.map((tr) => ({ altura: tr.getBoundingClientRect().height, comNota: (tr.textContent ?? "").includes("Nota do autor") })),
+  );
+  for (const { altura, comNota } of medidas) {
+    expect(altura).toBeGreaterThanOrEqual(48);
+    // Sem a segunda linha da nota do autor, a linha é exatamente de 3rem.
+    if (!comNota) expect(altura).toBeLessThanOrEqual(48.5);
+  }
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/moderacao");
+  await expect(tabela).toBeVisible();
   const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
   expect(larguras.rolavel).toBeLessThanOrEqual(larguras.janela);
 });

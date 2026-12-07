@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Balao } from "@/components/ui/Balao";
+import { Botao } from "@/components/ui/Botao";
+import { Cartao } from "@/components/ui/Cartao";
+import { Tabela } from "@/components/ui/Tabela";
 import { obterBanco } from "@/lib/db/conexao";
 import { listarObras, obterVersao } from "@/lib/db/repositorio";
 import { papelAtual } from "@/app/papel/servidor";
@@ -42,7 +46,7 @@ export default async function Moderacao({ searchParams }: Props) {
     return (
       <div className={estilos.pagina}>
         <AcessoRestrito voltar="/moderacao" />
-        <section aria-labelledby="titulo-acompanhar">
+        <Cartao as="section" aria-labelledby="titulo-acompanhar" className={estilos.bloco}>
           <h2 id="titulo-acompanhar">Acompanhar o estado das revisões</h2>
           <ul className={estilos.simples}>
             {episodios.map((e) => (
@@ -53,7 +57,7 @@ export default async function Moderacao({ searchParams }: Props) {
               </li>
             ))}
           </ul>
-        </section>
+        </Cartao>
       </div>
     );
   }
@@ -69,33 +73,60 @@ export default async function Moderacao({ searchParams }: Props) {
   return (
     <section aria-labelledby="titulo-fila" className={estilos.pagina}>
       <h1 id="titulo-fila">Fila de moderação</h1>
-      {aviso ? (
-        <p role="status" className={estilos.aviso}>
-          {aviso}
-        </p>
-      ) : null}
+      {aviso ? <Balao role="status">{aviso}</Balao> : null}
       {itens.length === 0 ? (
-        <p>Nenhuma revisão aguardando decisão.</p>
+        <Cartao>
+          <p>Nenhuma revisão aguardando decisão.</p>
+        </Cartao>
       ) : (
-        <ol className={estilos.fila} aria-label="Revisões pendentes">
-          {itens.map(({ item, publicada, resumo }) => (
-            <li key={item.versaoId} className={estilos.cartao} data-versao={item.versaoId}>
-              <h2 className={estilos.tituloDoCartao}>
-                {item.obraTitulo} · Episódio {item.episodioNumero}: {item.episodioTitulo}
-              </h2>
-              <p>
-                Versão {item.versaoNumero} · {item.totalDePaginas} {item.totalDePaginas === 1 ? "página" : "páginas"} ·
-                enviada em <time dateTime={item.criadaEm}>{dataCurta(item.criadaEm)} (UTC)</time>
-                {publicada ? ` · publicada hoje: versão ${publicada.versao.numero}` : null}
-              </p>
-              <p className={estilos.resumo}>{resumo}</p>
-              {item.notaDoAutor ? <p className={estilos.nota}>Nota do autor: {item.notaDoAutor}</p> : null}
-              <Link href={`/moderacao/${item.versaoId}`} className={estilos.acao}>
-                Revisar versão {item.versaoNumero} de {item.obraTitulo}
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <Tabela legenda="Revisões pendentes">
+          <thead>
+            <tr>
+              <th scope="col">Episódio</th>
+              <th scope="col">Versão</th>
+              <th scope="col">Páginas</th>
+              <th scope="col">Enviada em</th>
+              <th scope="col">Mudanças</th>
+              <th scope="col">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map(({ item, publicada, resumo }) => (
+              <tr key={item.versaoId} data-versao={item.versaoId}>
+                <td className={estilos.episodio}>
+                  {item.obraTitulo} · Episódio {item.episodioNumero}: {item.episodioTitulo}
+                </td>
+                <td className={estilos.nowrap}>
+                  <span className={estilos.empilhado}>
+                    <span>Versão {item.versaoNumero}</span>
+                    {publicada ? (
+                      <span className={`${estilos.suave} ${estilos.pequeno}`}>publicada hoje: versão {publicada.versao.numero}</span>
+                    ) : null}
+                  </span>
+                </td>
+                <td className={estilos.nowrap}>
+                  {item.totalDePaginas} {item.totalDePaginas === 1 ? "página" : "páginas"}
+                </td>
+                <td className={estilos.nowrap}>
+                  <time dateTime={item.criadaEm}>{dataCurta(item.criadaEm)} (UTC)</time>
+                </td>
+                <td>
+                  <span className={estilos.empilhado}>
+                    <span className={estilos.resumo}>{resumo}</span>
+                    {item.notaDoAutor ? (
+                      <span className={`${estilos.suave} ${estilos.pequeno}`}>Nota do autor: {item.notaDoAutor}</span>
+                    ) : null}
+                  </span>
+                </td>
+                <td className={estilos.celulaAcao}>
+                  <Botao href={`/moderacao/${item.versaoId}`} variante="secundario" icone="seta">
+                    Revisar<span className="so-leitor"> versão {item.versaoNumero} de {item.obraTitulo}</span>
+                  </Botao>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Tabela>
       )}
     </section>
   );

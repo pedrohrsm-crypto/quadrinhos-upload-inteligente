@@ -5,6 +5,7 @@ import {
   criarEpisodio,
   criarObra,
   criarVersao,
+  enviarRevisao,
   gravarPaginas,
   obterEpisodio,
   publicarPrimeiraVersao,
@@ -17,7 +18,7 @@ const BANCO = path.resolve(".e2e-data", "app.db");
 let db: BancoDeDados;
 let fixtures: Awaited<ReturnType<typeof gerarFixtures>>;
 const titulo = `Obra do autor ${Date.now()}`;
-const episodios = {} as Record<"publicar" | "buraco" | "celular" | "revisao" | "barra" | "soltar", number>;
+const episodios = {} as Record<"publicar" | "buraco" | "celular" | "revisao" | "barra" | "soltar" | "queda" | "alerta", number>;
 
 test.beforeAll(async () => {
   fixtures = await gerarFixtures();
@@ -29,6 +30,8 @@ test.beforeAll(async () => {
   episodios.revisao = criarEpisodio(db, { obraId, numero: 4, titulo: "Já publicado" });
   episodios.barra = criarEpisodio(db, { obraId, numero: 5, titulo: "Barra de envio" });
   episodios.soltar = criarEpisodio(db, { obraId, numero: 6, titulo: "Área de soltar" });
+  episodios.queda = criarEpisodio(db, { obraId, numero: 7, titulo: "Queda de rede" });
+  episodios.alerta = criarEpisodio(db, { obraId, numero: 8, titulo: "Revisão em moderação" });
 
   // Episódio que já tem versão publicada (para o fluxo de revisão), criado pelo repositório.
   const v1 = criarVersao(db, { episodioId: episodios.revisao });
@@ -44,6 +47,19 @@ test.beforeAll(async () => {
     ],
   });
   publicarPrimeiraVersao(db, v1);
+
+  // Episódio com revisão em moderação: a lista do autor mostra o selo ALERTA ao lado do texto longo (print `autor-lista-360-*`).
+  const base = criarVersao(db, { episodioId: episodios.alerta });
+  gravarPaginas(db, base, {
+    paginas: [{ numero: 1, arteCaminho: "teste/001.png", largura: 800, altura: 1000, paineis: [{ ordem: 1, yInicio: 0, altura: 1000, arteCaminho: "teste/001_1.webp" }] }],
+  });
+  publicarPrimeiraVersao(db, base);
+  // Com nota do autor, como a revisão do teste acima: a fila da moderação (moderacao.spec.ts) só exige linha de 3rem sem ela.
+  const revisao = criarVersao(db, { episodioId: episodios.alerta, notaDoAutor: "Revisão preparada para o teste do selo." });
+  gravarPaginas(db, revisao, {
+    paginas: [{ numero: 1, arteCaminho: "teste/001.png", largura: 800, altura: 1000, paineis: [{ ordem: 1, yInicio: 0, altura: 1000, arteCaminho: "teste/001_1.webp" }] }],
+  });
+  enviarRevisao(db, revisao);
 });
 
 test.afterAll(() => {
@@ -58,6 +74,20 @@ async function escolher(page: Page, arquivos: string[]) {
 
 async function semRolagemHorizontal(page: Page): Promise<{ rolagem: number; janela: number }> {
   return page.evaluate(() => ({ rolagem: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
+}
+
+/** Palavras de selo (ERRO, ALERTA, OK) que ocupam mais de uma linha: "ALER/TA" conta como quebrada. */
+async function palavrasDeSeloQuebradas(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll("[data-selo]")).flatMap((selo) => {
+      const palavra = Array.from(selo.children).find((c) => c.tagName === "SPAN");
+      if (!palavra) return [];
+      const faixa = document.createRange();
+      faixa.selectNodeContents(palavra);
+      const linhas = new Set(Array.from(faixa.getClientRects()).map((r) => Math.round(r.top)));
+      return linhas.size > 1 ? [palavra.textContent ?? ""] : [];
+    }),
+  );
 }
 
 test("lote válido: pré-conferência sem erro, publica e o episódio aparece publicado com os painéis", async ({ page }) => {
@@ -261,4 +291,60 @@ test("barra segmentada do envio: um segmento por pedaço de 1 MiB e o texto do p
   expect(await texto.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
 
   await expect(page.getByRole("heading", { name: "Episódio publicado" })).toBeVisible({ timeout: 90_000 });
+});
+
+test("a 360 px a palavra do selo não quebra (lista do autor e conferência com erro e alerta)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/autor");
+  await expect(page.locator('[data-selo="alerta"]').first()).toBeVisible(); // o episódio com revisão em moderação
+  expect(await palavrasDeSeloQuebradas(page)).toEqual([]);
+
+  await page.goto(url(episodios.celular));
+  await escolher(page, fixtures.comBuraco);
+  await expect(page.getByText("Falta a página 3")).toBeVisible();
+  await expect(page.locator('[data-selo="erro"]').first()).toBeVisible();
+  await expect(page.locator('[data-selo="alerta"]').first()).toBeVisible();
+  expect(await palavrasDeSeloQuebradas(page)).toEqual([]);
+});
+
+test("a 360 px o seletor de arquivo diz o estado inteiro, sem reticências (antes de escolher e depois)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(url(episodios.celular));
+  const entrada = page.getByLabel("Escolha as páginas, as camadas de balões e a capa");
+  const estado = page.getByText(/^Nenhum arquivo escolhido$/);
+  await expect(estado).toBeVisible();
+  // O texto do navegador ("Nenhum arquivo selecionado", que ele corta em "N…do") não ocupa lugar; o do estado cabe inteiro.
+  expect(await estado.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await entrada.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+
+  await escolher(page, fixtures.valido);
+  const depois = page.getByText(`${fixtures.valido.length} arquivos escolhidos`, { exact: true });
+  await expect(depois).toBeVisible();
+  expect(await depois.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const m = await semRolagemHorizontal(page);
+  expect(m.rolagem).toBeLessThanOrEqual(m.janela);
+});
+
+test("queda de rede na mesma sessão: a tela diz \"Retomando do pedaço\" e o envio conclui", async ({ page }) => {
+  // O primeiro PATCH cai (rede); o segundo, já depois de o cliente consultar o deslocamento, fica preso até o teste soltar.
+  let patches = 0;
+  let soltar!: () => void;
+  const preso = new Promise<void>((resolver) => (soltar = resolver));
+  await page.route("**/api/uploads/*", async (rota) => {
+    if (rota.request().method() !== "PATCH") return rota.continue();
+    patches++;
+    if (patches === 1) return rota.abort("failed");
+    if (patches === 2) await preso;
+    return rota.continue();
+  });
+  await page.goto(url(episodios.queda));
+  await escolher(page, fixtures.valido);
+  await page.getByRole("button", { name: "Publicar episódio" }).click();
+
+  const retomada = page.getByText(/^Retomando do pedaço 1 de 1/);
+  await expect(retomada).toBeVisible({ timeout: 20_000 });
+  expect(await retomada.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/mono/i);
+  soltar();
+  await expect(page.getByRole("heading", { name: "Episódio publicado" })).toBeVisible({ timeout: 90_000 });
+  expect(patches).toBeGreaterThanOrEqual(2);
 });

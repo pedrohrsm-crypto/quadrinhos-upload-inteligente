@@ -137,7 +137,8 @@ test("moderador recusa: sem justificativa dá erro visível; com justificativa s
   // O erro VISÍVEL (selo com ícone e palavra), não só a cópia de 1 px para o leitor de tela.
   await expect(formulario.getByText(/ERRO · .*pelo menos 10 caracteres/)).toBeVisible();
   expect((await formulario.getByText(/ERRO · .*pelo menos 10 caracteres/).boundingBox())!.width).toBeGreaterThan(100);
-  await expect(formulario.getByRole("alert")).toHaveCount(1); // um só alerta: o próprio erro visível
+  await expect(formulario.getByRole("alert")).toHaveCount(1); // um só alerta...
+  await expect(formulario.getByRole("alert")).toContainText(/^ERRO · .*pelo menos 10 caracteres/); // ...e é o próprio erro visível
   await expect(justificativa).toHaveAttribute("aria-invalid", "true");
 
   await justificativa.fill("curta");

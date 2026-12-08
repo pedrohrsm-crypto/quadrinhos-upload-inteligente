@@ -85,5 +85,8 @@
 | V3 | #36 | redesign-moderacao | fila, revisão, estado |
 | V4 | #37 | redesign-leitor | `/ler`, leitor por idioma; remove os aliases dos tokens antigos (fechamento das telas) |
 | V5 | #38 | redesign-vitrine | prints, GIF, README, conferência da demo |
+| V6 | #46 | redesign-ajustes | defeitos de tela achados nas revisões V1–V5 (selo, fila e seletor a 360 px, retomada na mesma sessão, teste do erro visível, limpezas) |
 
 **Fora desta fase:** #30 (comparação da moderação) e #26 (endurecimento 2) seguem no backlog; o redesign não muda regra.
+
+**Resultado (2026-12-08):** as 6 frentes foram integradas, uma de cada vez, por merge commit, depois do CI verde e do veredito "aprovar" do `pm-revisor` (PRs #40–#45 e #47, mais #39 e #44 do PM). Main final `a636eac`. Relatório em `docs/sprints/2026-S50-redesign.md`.

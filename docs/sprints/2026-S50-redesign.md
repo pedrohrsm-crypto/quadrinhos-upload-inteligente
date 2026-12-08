@@ -13,21 +13,21 @@ O frontend inteiro (casca, início, autor, envio em lote, moderação, leitor e 
 Fluxos, regras, rotas e dados não mudaram, e nenhum teste foi removido, pulado ou enfraquecido.
 
 ## 2. Fluxo medido
-Fonte: `gh api repos/pedrohrsm-crypto/quadrinhos-upload-inteligente/pulls/N` (created_at e merged_at) e `get_session` de cada frente, em 2026-12-08.
+Fontes, consultadas em 2026-12-08: tempos do PR por `gh api repos/pedrohrsm-crypto/quadrinhos-upload-inteligente/pulls/N` (created_at e merged_at, arredondados ao minuto); tempos de sessão e custo pelo `get_session` de cada frente; rodadas = vereditos do `pm-revisor` registrados na sessão do PM, conferidos contra os pushes (`gh api …/pulls/N/commits` e check-runs). Uma rodada que só corrigiu o corpo do PR não tem push e só aparece no próprio corpo.
 
 | Frente | Issue | PR | Sessão aberta → merge | PR aberto → merge | Rodadas | Custo da sessão (US$) |
 |---|---|---|---|---|---|---|
-| V1 redesign-base | #34 | #40 | 35 min | 18 min | 2 | 2,66 |
-| V2 redesign-autor | #35 | #41 | 23 min | 11 min | 1 | 2,46 |
+| V1 redesign-base | #34 | #40 | 35 min | 18 min | 2 (a 2ª só no corpo do PR, sem push) | 2,66 |
+| V2 redesign-autor | #35 | #41 | 23 min | 12 min | 1 | 2,46 |
 | V3 redesign-moderacao | #36 | #42 | 37 min | 25 min | 1 | 1,85 |
 | V4 redesign-leitor | #37 | #43 | 36 min | 30 min | 2 | 1,38 |
 | V5 redesign-vitrine | #38 | #45 | 47 min | 33 min | 2 | 2,54 |
 | V6 redesign-ajustes | #46 | #47 | 33 min | 18 min | 1 | 3,09 |
 
 - **Frentes:** 6, todas por merge commit, com WIP 1 (D5). PRs do PM: #39 (plano e guia, 3 rodadas) e #44 (costura do guia e do template, 1 rodada).
-- **Devoluções:** 4 de 8 PRs voltaram ao menos uma vez (#39, #40, #43, #45).
+- **Devoluções:** 4 de 8 PRs receberam ao menos um "devolver": 3 com novo push (#39, #43, #45) e 1 corrigido só no corpo do PR (#40; a correção está na linha do critério 2 do corpo). O #39 teve 3 vereditos (devolver em 0a7e289, devolver em 83903e4, aprovar em b422cad).
 - **Portões no head da V6 (`e82e26b`), medidos pelo `pm-revisor`:** lint vazio, typecheck 0, 406 testes unitários em 30 arquivos, 44 e2e, tabela de rotas igual à da main anterior. No fim do MVP (S49) eram 342 unitários e 27 e2e.
-- **Espera:** o PR #39 ficou 36 h aguardando CI e integração, entre 06-Dez 09:23 e 07-Dez 21:01 UTC, até o acompanhamento diário do Maestro. As frentes em si levaram de 23 a 47 min cada.
+- **Espera:** o CI do #39 ficou verde em 06-Dez 09:24:14 UTC (check-run em b422cad), e a integração saiu só em 07-Dez 21:01:47 UTC (≈ 35 h 37 min), depois do acompanhamento diário do Maestro. Foi espera do PM, não de CI. As frentes em si levaram de 23 a 47 min cada.
 
 ## 3. Decisões do PM nesta fase (D6)
 - Fontes locais com `next/font/local` e `.woff2` no repositório; ícones em SVG próprio; tema pelo sistema com alternância em cookie.

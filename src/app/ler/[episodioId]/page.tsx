@@ -10,7 +10,7 @@ import estilos from "../leitor.module.css";
 
 export const dynamic = "force-dynamic";
 
-/** Código escrito na pílula (o nome completo vai no `aria-label`, que é o nome acessível do link). */
+/** Código escrito na pílula. O `aria-label` (nome acessível do link) é o código mais o nome completo: "PT · Português". */
 const CODIGO_DO_IDIOMA: Readonly<Record<Idioma, string>> = { PORT: "PT", ENG: "EN", ESP: "ES", ZHO: "中文" };
 
 /** Label in Name (WCAG 2.5.3): o nome acessível começa pelo código visível; "中文" já é o próprio nome. */

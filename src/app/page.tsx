@@ -14,7 +14,7 @@ export default function Inicio() {
     <>
       <section className={estilos.heroi} aria-labelledby="titulo-inicio">
         <p className={estilos.gancho} aria-hidden="true">Solte a pasta!</p>
-        <h1 id="titulo-inicio" className={estilos.titulo}>Portal do autor</h1>
+        <h1 id="titulo-inicio">Portal do autor</h1>
         <p className={estilos.subtitulo}>
           Envie as páginas de um episódio em lote, confira a numeração e os idiomas antes de publicar,
           e acompanhe a moderação das revisões.

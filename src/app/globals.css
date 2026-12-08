@@ -68,6 +68,8 @@
   --traco-quadro: 2px;
 }
 
+/* Força o claro mesmo com o sistema no escuro: o bloco do escuro acima exclui `[data-theme="claro"]`, então aqui só
+ * falta avisar o navegador (`color-scheme`: controles nativos e barras de rolagem claros). */
 :root[data-theme="claro"] {
   color-scheme: light;
 }

@@ -1,7 +1,7 @@
 # Rascunho do post do MVP (LinkedIn)
 
 > Rascunho para o PM revisar e entregar ao dono, que publica. Os números vêm de `npx tsx scripts/capturas.ts`
-> (04/12/2026) e de `npm test` / `npm run e2e` na árvore `a5f0b12`; reconfira se o código mudar antes de publicar.
+> (3 rodadas num clone limpo) e de `npm test` / `npm run e2e`, em 08/12/2026 na `main` `2861f56`; reconfira se o código mudar antes de publicar.
 > Anexar: `docs/imagens/fluxo.gif` (2,8 MiB) e, se couber, `moderacao-decisao-1280-claro.png` e
 > `leitor-ZHO-360-claro.png`. Trocar `<LINK-DO-REPOSITORIO>` pelo endereço público.
 

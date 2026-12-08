@@ -89,8 +89,8 @@ Quatro comandos, rodados separados. Medidos em 07/12/2026, na árvore `2f6bdc9` 
 ```bash
 npm run lint        # exit 0 e saída vazia
 npm run typecheck   # exit 0, TypeScript estrito
-npm test            # 400 testes de unidade (Vitest), 30 arquivos
-npm run e2e         # 41 testes de ponta a ponta (Playwright), contra o build de produção com seed e o build da demo somente leitura
+npm test            # 406 testes de unidade (Vitest), 30 arquivos
+npm run e2e         # 44 testes de ponta a ponta (Playwright), contra o build de produção com seed e o build da demo somente leitura
 ```
 
 O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pull request.
@@ -177,17 +177,18 @@ portões em todo pull request. *Versão completa:* testes visuais por captura e 
 
 ## Números
 
-Medidos em 07/12/2026 com `npx tsx scripts/capturas.ts` (Node 24, máquina de desenvolvimento em nuvem, sem placa
-gráfica), na árvore `2f6bdc9`. O script rodou várias vezes nesse dia, e a revisão mediu de novo; os valores oscilam, então vão como intervalo:
+Medidos em 08/12/2026 na `main` `2861f56` (Node 24, máquina de desenvolvimento em nuvem, sem placa gráfica):
+suíte com `npm test` e `npm run e2e`; corte e publicação com `npx tsx scripts/capturas.ts`, em 2 rodadas num clone limpo.
+Os valores oscilam entre rodadas e máquinas, então vão como intervalo:
 
-- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **63 a 102 ms**
-  (mediana de 10 amostras por rodada: 63 a 71 ms em 5 rodadas minhas; 102 ms na rodada de revisão).
-- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **1,3 a 2,3 s** do
-  clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação (1,3 a 1,8 s em 4 rodadas
-  minhas; 2,3 s na rodada de revisão).
-- **Suíte:** 400 testes de unidade e 41 de ponta a ponta, todos verdes.
-- **Vitrine:** 44 prints (11 telas × 4 combinações) e mais 2 do leitor por idioma; o GIF tem 2,77 MiB, 900 px,
-  7 quadros/s, 64 cores. A rodada completa do script leva de 1 min 50 s a 2 min 25 s, com o build.
+- **Corte:** uma página de 800×2600 px com camadas de balões em dois idiomas vira 3 painéis em **113 a 116 ms**
+  (mediana de 10 amostras por rodada). Em 07/12, na árvore `2f6bdc9`, outras rodadas mediram de 63 a 107 ms.
+- **Publicar pela interface:** o lote de teste (4 páginas, 6 painéis, balões em 2 idiomas) leva **2,3 s** do
+  clique em *Publicar episódio* à tela de confirmação, contando o corte e a gravação (2,3 s nas 2 rodadas;
+  em 07/12, de 1,3 a 2,3 s).
+- **Suíte:** 406 testes de unidade em 30 arquivos e 44 de ponta a ponta, todos verdes.
+- **Vitrine:** 44 prints (11 telas × 4 combinações) e mais 2 do leitor por idioma; o GIF do repositório tem 2,77 MiB,
+  900 px, 7 quadros/s, 64 cores. A rodada completa do script levou 2 min 21 s e 2 min 30 s, com o build.
 
 São medidas de uma máquina, não uma promessa de desempenho; servem para dar ordem de grandeza.
 

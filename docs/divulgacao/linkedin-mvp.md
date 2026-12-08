@@ -25,7 +25,7 @@ O que eu gostei de decidir:
 • a regra do lote mora num lugar só e roda no navegador e no servidor
 • revisão é versão nova (N+1); a publicada nunca é editada no lugar
 
-Medido numa máquina de desenvolvimento, em 04/12/2026: cortar uma página de 2600 px leva na casa de 0,1 s, e publicar o lote de teste (4 páginas, 6 painéis) leva menos de 2 s. 342 testes de unidade e 27 de ponta a ponta verdes.
+Medido numa máquina de desenvolvimento, em 08/12/2026: cortar uma página de 2600 px leva na casa de 0,1 s, e publicar o lote de teste (4 páginas, 6 painéis) leva cerca de 2,3 s. 406 testes de unidade e 44 de ponta a ponta verdes.
 
 O README tem o GIF do fluxo, os prints em 1280 e 360 px, as decisões técnicas com o porquê e a lista do que ficaria para uma versão completa (login real, fila de processamento, expiração das sessões de upload).
 

@@ -22,6 +22,22 @@ export function segmentosDoEnvio(tamanho: number, enviados: number): { total: nu
   return { total, enviados: feitos };
 }
 
+/**
+ * O aviso de progresso que acaba de chegar é uma retomada DENTRO da mesma sessão? O cliente de upload só avisa o
+ * deslocamento quando ele avança; depois de uma falha ele consulta o servidor (HEAD) e avisa o que o servidor tem, que
+ * não é maior que o último aviso (o pedaço que caiu não foi aceito). `ultimo` = último deslocamento avisado, ou `null`
+ * no primeiro aviso do arquivo (esse é tratado à parte: acima de zero é retomada depois de recarregar a página).
+ */
+export function ehRetomadaNaSessao(ultimo: number | null, enviados: number): boolean {
+  return ultimo !== null && enviados <= ultimo;
+}
+
+/** Texto do estado do seletor de arquivo (o do navegador, "Nenhum arquivo selecionado", é cortado em tela estreita). */
+export function textoDoSeletor(quantidade: number): string {
+  if (quantidade === 0) return "Nenhum arquivo escolhido";
+  return `${quantidade} ${quantidade === 1 ? "arquivo escolhido" : "arquivos escolhidos"}`;
+}
+
 export interface EstadoDoPedaco {
   tamanho: number;
   /** Bytes já aceitos pelo servidor. */

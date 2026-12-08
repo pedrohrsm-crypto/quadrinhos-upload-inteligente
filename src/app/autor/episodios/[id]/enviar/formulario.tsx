@@ -9,7 +9,7 @@ import { Selo } from "@/components/ui/Selo";
 import { ROTULO_IDIOMA, preconferir, type Achado, type ArquivoLote, type PaginaPlanejada } from "@/lib/lote";
 import { ErroEnvio, enviarArquivo, type ResultadoEnvio } from "@/lib/upload/cliente";
 import { extensaoAceita } from "@/lib/upload/limites";
-import { papelDoArquivo, segmentosDoEnvio, textoDoPedaco } from "./apresentacao";
+import { ehRetomadaNaSessao, papelDoArquivo, segmentosDoEnvio, textoDoPedaco, textoDoSeletor } from "./apresentacao";
 import { alertaDeMedicao, naoMedidos, type Medida } from "./medicao";
 import estilos from "../../../autor.module.css";
 
@@ -97,6 +97,7 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado, avisoDemo }: P
   const idEntrada = useId();
   const idNota = useId();
   const idAjuda = useId();
+  const idEstadoDoSeletor = useId();
   const idMotivo = useId();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [medidas, setMedidas] = useState<Map<File, Medida | null>>(new Map());
@@ -157,13 +158,15 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado, avisoDemo }: P
       for (const [i, arquivo] of pendentes.entries()) {
         const base = { atual: i + 1, total: pendentes.length, nome: arquivo.name, tamanho: arquivo.size };
         let retomadoDe: number | null = null;
-        let primeiro = true;
+        let ultimo: number | null = null;
         setProgresso({ ...base, enviados: 0, retomadoDe });
         const resultado = await enviarArquivo(arquivo, {
           aoProgredir: (p) => {
-            // O primeiro aviso traz o deslocamento que o servidor já tinha: acima de zero, o envio é uma retomada.
-            if (primeiro && p.enviados > 0) retomadoDe = p.enviados;
-            primeiro = false;
+            // O primeiro aviso traz o deslocamento que o servidor já tinha: acima de zero, o envio é uma retomada
+            // (depois de recarregar a página). Nos seguintes, um aviso que não avança é o cliente retomando depois de
+            // uma queda de rede na mesma sessão: o texto "Retomando do pedaço N de M" também aparece.
+            if (ultimo === null ? p.enviados > 0 : ehRetomadaNaSessao(ultimo, p.enviados)) retomadoDe = p.enviados;
+            ultimo = p.enviados;
             setProgresso({ ...base, enviados: p.enviados, retomadoDe });
           },
         });
@@ -271,9 +274,12 @@ export function FormularioEnvio({ episodioId, revisao, bloqueado, avisoDemo }: P
               multiple
               accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
               disabled={ocupado}
-              aria-describedby={idAjuda}
+              aria-describedby={`${idEstadoDoSeletor} ${idAjuda}`}
               onChange={(e) => void aoEscolher(e.target.files ? Array.from(e.target.files) : [])}
             />
+            <p id={idEstadoDoSeletor} className={estilos.estadoDoSeletor}>
+              {textoDoSeletor(arquivos.length)}
+            </p>
             <p id={idAjuda} className={`${estilos.suave} ${estilos.ajuda}`}>
               Arraste os arquivos da pasta para cá ou escolha pelo botão. Nomes: <code>001.png</code> é a arte da página 1; <code>001_PORT.png</code> são os
               balões em português (<code>ENG</code>, <code>ESP</code>, <code>ZHO</code>); <code>capa.png</code> é a capa.

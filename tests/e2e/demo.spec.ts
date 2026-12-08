@@ -81,7 +81,7 @@ test("/moderacao (como moderador) mostra a fila do seed; aprovar devolve a mensa
   const { emModeracao } = ids();
   await page.goto(`/moderacao/${emModeracao}`);
   await page.getByRole("button", { name: "Aprovar e publicar" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: FAIXA })).toHaveText(MENSAGEM_DEMO);
+  await expect(page.getByRole("alert").filter({ hasText: FAIXA })).toHaveText(`ERRO · ${MENSAGEM_DEMO}`); // o alerta é o próprio erro visível do Campo
   await expect(page).toHaveURL(new RegExp(`/moderacao/${emModeracao}$`));
 });
 

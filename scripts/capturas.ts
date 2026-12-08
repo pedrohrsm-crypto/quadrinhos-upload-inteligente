@@ -112,11 +112,15 @@ async function aguardarImagens(page: Page, minimo = 0): Promise<void> {
  * com mínimo bastava só com as artes). Antes de cada captura da decisão:
  *  - conta as artes na viewport (publicada e revisão, 2 por página visível) e exige, EXATAMENTE, o mesmo número de
  *    imagens "Balões em …" na viewport (cada miniatura com idioma tem uma camada por cima da arte);
- *  - exige pelo menos `minimo` artes (2 = uma página visível dos dois lados; 1 em 360 px, onde as versões empilham), para 0 = 0 não passar;
+ *  - exige pelo menos `ARTES_MINIMAS` artes (a publicada e a revisão da página visível; em 360 px as versões empilham e a
+ *    viewport é mais alta para caberem as duas), para 0 = 0 não passar;
  *  - exige `complete && naturalWidth > 0` e `decode()` de arte e camada.
  * Se a contagem não fechar no prazo, LANÇA erro: o script termina com código diferente de 0 e nenhum print sai.
  */
-export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000, minimo = 2): Promise<{ artes: number; camadas: number }> {
+/** Artes mínimas na viewport da comparação: a publicada e a revisão da página visível. */
+const ARTES_MINIMAS = 2;
+
+export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000): Promise<{ artes: number; camadas: number }> {
   // Sem `const f = () =>` dentro do `evaluate`: o tsx injeta um helper `__name` que não existe no navegador.
   const medir = () =>
     page.evaluate(() => {
@@ -134,14 +138,14 @@ export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000, mi
     });
   const limite = Date.now() + prazoMs;
   let m = await medir();
-  while (Date.now() < limite && !(m.artes >= minimo && m.camadas === m.artes && m.carregadas)) {
+  while (Date.now() < limite && !(m.artes >= ARTES_MINIMAS && m.camadas === m.artes && m.carregadas)) {
     await pausa(150);
     m = await medir();
   }
-  if (!(m.artes >= minimo && m.camadas === m.artes && m.carregadas)) {
+  if (!(m.artes >= ARTES_MINIMAS && m.camadas === m.artes && m.carregadas)) {
     throw new Error(
       `Comparação sem as camadas de balões a tempo: ${m.artes} artes e ${m.camadas} camadas "Balões em …" na viewport ` +
-        `(esperado: camadas = artes ≥ ${minimo}), todas carregadas: ${m.carregadas}.`,
+        `(esperado: camadas = artes ≥ ${ARTES_MINIMAS}), todas carregadas: ${m.carregadas}.`,
     );
   }
   // Decodifica de verdade (carregada ≠ pronta para pintar).
@@ -295,7 +299,7 @@ async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
     }, true);
     // Rola até a página 2, a que o autor recolori, para o print mostrar a publicada e a revisão dessa página (lado a lado em
     // 1280 px; empilhadas em 360 px, onde a viewport é mais alta para caberem as duas artes). Os botões Aprovar e Recusar
-    // ficam depois de todas as páginas e aparecem no print `moderacao-estado`/no GIF, não aqui.
+    // ficam depois de todas as páginas e não aparecem neste print nem no `moderacao-estado` (que mostra só o estado das versões).
     await imprimir(moderador, marca("moderacao-decisao"), async (page) => {
       await page.goto(url("/moderacao"));
       await page.getByRole("row").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar/ }).click();

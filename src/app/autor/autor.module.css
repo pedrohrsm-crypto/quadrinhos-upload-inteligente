@@ -43,7 +43,7 @@
   align-items: center;
   gap: var(--esp-1);
   padding: var(--esp-3) var(--esp-2);
-  border: 3px dashed var(--cor-borda);
+  border: var(--traco-quadro) dashed var(--cor-borda);
   border-radius: var(--raio-quadro);
   background: var(--cor-fundo);
   text-align: center;
@@ -74,6 +74,11 @@
   border-radius: var(--raio-campo);
   cursor: pointer;
 }
+/* O texto do próprio navegador ("Nenhum arquivo selecionado") não quebra e vira "N…do" em 360 px: some (font-size 0) e o
+ * estado do seletor é escrito abaixo (`estadoDoSeletor`), com quebra de linha. O botão volta ao tamanho normal. */
+.entrada[type="file"] { font-size: 0; }
+.entrada[type="file"]::file-selector-button { font-size: var(--tipo-corpo); }
+.estadoDoSeletor { font-weight: 600; overflow-wrap: anywhere; }
 .entrada:disabled { cursor: not-allowed; border-style: dashed; color: var(--cor-texto-suave); }
 .entrada:focus-visible { border-color: var(--cor-marca); }
 .ajuda { max-width: 28rem; }
@@ -103,11 +108,11 @@
   gap: var(--esp-1);
   padding: var(--esp-2);
   background: var(--cor-superficie);
-  border: 2px solid var(--cor-borda);
+  border: var(--traco-quadro) solid var(--cor-borda);
   border-radius: var(--raio-quadro);
   overflow-wrap: anywhere;
 }
-.paginaComErro { box-shadow: 4px 4px 0 var(--cor-sombra-destaque); }
+.paginaComErro { box-shadow: var(--sombra-destaque); }
 .numeroDaPagina { font-weight: 700; }
 .achados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--esp-1); }
 .achado { overflow-wrap: anywhere; }
@@ -122,7 +127,7 @@
 .botoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
 
 .envio { display: flex; flex-direction: column; gap: var(--esp-1); width: 100%; }
-.barra { display: flex; gap: 2px; width: 100%; }
+.barra { display: flex; gap: 0.125rem; width: 100%; }
 .segmento { flex: 1 1 0; min-width: 0; height: 1rem; border: 2px solid var(--cor-borda); background: transparent; }
 .segmentoEnviado { background: var(--cor-apoio); }
 

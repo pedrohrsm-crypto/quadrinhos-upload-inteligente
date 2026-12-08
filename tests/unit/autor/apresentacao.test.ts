@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MIB } from "@/lib/upload/limites";
-import { papelDoArquivo, segmentosDoEnvio, textoDoPedaco } from "@/app/autor/episodios/[id]/enviar/apresentacao";
+import { ehRetomadaNaSessao, papelDoArquivo, segmentosDoEnvio, textoDoPedaco, textoDoSeletor } from "@/app/autor/episodios/[id]/enviar/apresentacao";
 
 describe("papelDoArquivo", () => {
   it("diz o papel de cada arquivo reconhecido, no vocabulário da convenção de nomes", () => {
@@ -47,5 +47,38 @@ describe("textoDoPedaco", () => {
 
   it("arquivo completo: não passa do último pedaço", () => {
     expect(textoDoPedaco({ tamanho: 2.5 * MIB, enviados: 2.5 * MIB, retomadoDe: null })).toBe("Enviando pedaço 3 de 3");
+  });
+});
+
+describe("ehRetomadaNaSessao", () => {
+  it("o primeiro aviso do arquivo não conta (a retomada depois de recarregar é tratada à parte)", () => {
+    expect(ehRetomadaNaSessao(null, 0)).toBe(false);
+    expect(ehRetomadaNaSessao(null, 5 * MIB)).toBe(false);
+  });
+
+  it("avanço normal não é retomada", () => {
+    expect(ehRetomadaNaSessao(0, MIB)).toBe(false);
+    expect(ehRetomadaNaSessao(MIB, 2 * MIB)).toBe(false);
+  });
+
+  it("aviso que não avança é o cliente retomando depois de uma queda: o servidor devolveu o que já tinha", () => {
+    expect(ehRetomadaNaSessao(0, 0)).toBe(true);
+    expect(ehRetomadaNaSessao(3 * MIB, 3 * MIB)).toBe(true);
+    expect(ehRetomadaNaSessao(3 * MIB, 2 * MIB)).toBe(true);
+  });
+});
+
+describe("textoDoSeletor", () => {
+  it("diz o estado do seletor por extenso, no singular e no plural", () => {
+    expect(textoDoSeletor(0)).toBe("Nenhum arquivo escolhido");
+    expect(textoDoSeletor(1)).toBe("1 arquivo escolhido");
+    expect(textoDoSeletor(10)).toBe("10 arquivos escolhidos");
+  });
+});
+
+describe("textoDoPedaco depois de uma queda na mesma sessão", () => {
+  it("com retomadoDe em zero mostra 'Retomando do pedaço 1', e depois segue contando", () => {
+    expect(textoDoPedaco({ tamanho: 3 * MIB, enviados: 0, retomadoDe: 0 })).toBe("Retomando do pedaço 1 de 3");
+    expect(textoDoPedaco({ tamanho: 3 * MIB, enviados: MIB, retomadoDe: 0 })).toBe("Enviando pedaço 2 de 3 (retomado do 1)");
   });
 });

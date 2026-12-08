@@ -20,6 +20,52 @@
 .celulaAcao { position: relative; padding-block: 0.125rem; white-space: nowrap; } /* 2,75rem do botão + 0,25rem = linha de 3rem; relative mantém o texto só-leitor do botão dentro da região rolável */
 .empilhado { display: flex; flex-direction: column; gap: 0.125rem; }
 
+/* Abaixo de 60rem (a tabela de seis colunas precisa de ~55rem) ela vira uma pilha de cartões, um por revisão: sem
+ * rolagem horizontal e sem coluna cortada ("PÁGIN…" a 360 px; no tablet de 768 px a região rolava). O cabeçalho (`th scope="col"`) continua no DOM, só sai da vista (como `.so-leitor`), e cada
+ * célula escreve de qual coluna é com o `data-rotulo`. */
+@media (max-width: 59.99rem) {
+  .pagina table, .pagina tbody, .pagina tr, .pagina td { display: block; }
+  .pagina table { border: 0; background: transparent; }
+  .pagina thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pagina tr {
+    margin-bottom: var(--sarjeta);
+    padding: var(--esp-1) var(--esp-2);
+    background: var(--cor-superficie);
+    border: var(--traco-quadro) solid var(--cor-borda);
+    border-radius: var(--raio-quadro);
+    box-shadow: var(--sombra-comum);
+  }
+  .pagina tr:last-child { margin-bottom: 0; }
+  .pagina td {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--esp-1);
+    height: auto;
+    padding: var(--esp-1) 0;
+    border-bottom: 1px solid var(--cor-borda);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .pagina tr:last-child td { border-bottom: 1px solid var(--cor-borda); }
+  .pagina tr td:last-child { border-bottom: 0; }
+  .pagina td::before {
+    content: attr(data-rotulo);
+    font-size: var(--tipo-pequeno);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--cor-texto-suave);
+  }
+  .pagina .celulaAcao { padding-block: var(--esp-1) 0; }
+}
+
 /* ---------- Lista simples (acompanhar o estado) ---------- */
 .simples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .simples li { border-top: 1px solid var(--cor-borda); }

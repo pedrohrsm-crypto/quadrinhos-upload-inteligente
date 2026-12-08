@@ -11,7 +11,11 @@
   line-height: 1.45;
 }
 
-.palavra { font-weight: 700; letter-spacing: 0.04em; }
+.selo svg { flex: none; }
+/* A palavra do estado (ERRO, ALERTA, OK) nunca quebra nem encolhe, mesmo dentro de um pai com `overflow-wrap: anywhere`;
+ * quem cede é o texto que vem depois. */
+.palavra { flex: none; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.texto { min-width: 0; overflow-wrap: anywhere; }
 .texto::before { content: "· "; }
 
 /* Cor é reforço, não indicação: erro em magenta e ok em ciano só no ícone e na borda de apoio. */

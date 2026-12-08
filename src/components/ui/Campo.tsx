@@ -3,6 +3,7 @@
  * Campo — rótulo acima (Archivo 600) + campo branco com borda de tinta + erro em selo com ícone.
  *
  * Props: `rotulo` (obrigatório, texto visível), `erro` (texto; liga `aria-invalid` e `aria-describedby`),
+ * `alerta` (true → o próprio erro visível vira `role="alert"`: o leitor de tela o anuncia sem uma cópia escondida),
  * `ajuda` (texto de apoio), `multilinha` (true → <textarea>), `id` (opcional; senão é gerado),
  * mais os atributos de <input> / <textarea> (`name`, `required`, `type`, `value`, `defaultValue`, `onChange`…).
  * Foco: borda magenta de 3 px (e o anel ciano de foco do guia).
@@ -15,13 +16,13 @@ import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "re
 import { Icone } from "./Icone";
 import estilos from "./Campo.module.css";
 
-type Base = { rotulo: string; erro?: string; ajuda?: string };
+type Base = { rotulo: string; erro?: string; alerta?: boolean; ajuda?: string };
 type PropsInput = Base & { multilinha?: false } & Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & { id?: string };
 type PropsTexto = Base & { multilinha: true } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id"> & { id?: string };
 
 export function Campo(props: PropsInput | PropsTexto) {
   const gerado = useId();
-  const { rotulo, erro, ajuda, multilinha, id = gerado, ...resto } = props;
+  const { rotulo, erro, alerta, ajuda, multilinha, id = gerado, ...resto } = props;
   const idErro = `${id}-erro`;
   const idAjuda = `${id}-ajuda`;
   const descricao = [erro ? idErro : null, ajuda ? idAjuda : null].filter(Boolean).join(" ") || undefined;
@@ -42,7 +43,7 @@ export function Campo(props: PropsInput | PropsTexto) {
         </p>
       ) : null}
       {erro ? (
-        <p id={idErro} className={estilos.erro}>
+        <p id={idErro} className={estilos.erro} role={alerta ? "alert" : undefined}>
           <Icone nome="erro" />
           <span>
             <strong>ERRO</strong> · {erro}

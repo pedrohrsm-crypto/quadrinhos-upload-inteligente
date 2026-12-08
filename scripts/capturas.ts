@@ -2,7 +2,7 @@
  * Capturas e GIF do README (`npx tsx scripts/capturas.ts`). Reproduzível do zero:
  *
  *  1. cria um `DATA_DIR` temporário, roda o seed e `npm run build`, sobe `npm start` numa porta própria;
- *  2. tira os prints em `docs/imagens/` (1280 e 360 px; tema claro e escuro onde faz diferença);
+ *  2. tira os prints (todas as telas da D7, 1280 e 360 px, claro e escuro) numa pasta temporária e, no fim, troca os de `docs/imagens/`;
  *  3. grava um vídeo do fluxo inteiro (Playwright `recordVideo`) e o converte em `docs/imagens/fluxo.gif` com ffmpeg;
  *  4. mede o corte em painéis e imprime os números (com data) para o README.
  *
@@ -20,10 +20,12 @@ import { gerarFixtures } from "./fixtures";
 
 const RAIZ = process.cwd();
 const IMAGENS = path.join(RAIZ, "docs", "imagens");
+/** Onde os prints e o GIF nascem (pasta temporária); só no fim a rodada inteira troca `IMAGENS`, e uma falha no meio não apaga nada. */
+let SAIDA = IMAGENS;
 const argumentos = process.argv.slice(2);
 const PORTA = Number(argumentos.find((a) => a.startsWith("--porta="))?.split("=")[1] ?? 3200);
 const BASE = `http://127.0.0.1:${PORTA}`;
-const LIMITE_DO_GIF = 5 * 1024 * 1024;
+const LIMITE_DO_GIF = 3 * 1024 * 1024;
 const ROTULO_ENVIO = "Escolha as páginas, as camadas de balões e a capa";
 
 type Tema = "claro" | "escuro";
@@ -110,11 +112,11 @@ async function aguardarImagens(page: Page, minimo = 0): Promise<void> {
  * com mínimo bastava só com as artes). Antes de cada captura da decisão:
  *  - conta as artes na viewport (publicada e revisão, 2 por página visível) e exige, EXATAMENTE, o mesmo número de
  *    imagens "Balões em …" na viewport (cada miniatura com idioma tem uma camada por cima da arte);
- *  - exige pelo menos 2 artes (uma página visível, dos dois lados), para 0 = 0 não passar;
+ *  - exige pelo menos `minimo` artes (2 = uma página visível dos dois lados; 1 em 360 px, onde as versões empilham), para 0 = 0 não passar;
  *  - exige `complete && naturalWidth > 0` e `decode()` de arte e camada.
  * Se a contagem não fechar no prazo, LANÇA erro: o script termina com código diferente de 0 e nenhum print sai.
  */
-export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000): Promise<{ artes: number; camadas: number }> {
+export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000, minimo = 2): Promise<{ artes: number; camadas: number }> {
   // Sem `const f = () =>` dentro do `evaluate`: o tsx injeta um helper `__name` que não existe no navegador.
   const medir = () =>
     page.evaluate(() => {
@@ -132,14 +134,14 @@ export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000): P
     });
   const limite = Date.now() + prazoMs;
   let m = await medir();
-  while (Date.now() < limite && !(m.artes >= 2 && m.camadas === m.artes && m.carregadas)) {
+  while (Date.now() < limite && !(m.artes >= minimo && m.camadas === m.artes && m.carregadas)) {
     await pausa(150);
     m = await medir();
   }
-  if (!(m.artes >= 2 && m.camadas === m.artes && m.carregadas)) {
+  if (!(m.artes >= minimo && m.camadas === m.artes && m.carregadas)) {
     throw new Error(
       `Comparação sem as camadas de balões a tempo: ${m.artes} artes e ${m.camadas} camadas "Balões em …" na viewport ` +
-        `(esperado: camadas = artes ≥ 2), todas carregadas: ${m.carregadas}.`,
+        `(esperado: camadas = artes ≥ ${minimo}), todas carregadas: ${m.carregadas}.`,
     );
   }
   // Decodifica de verdade (carregada ≠ pronta para pintar).
@@ -154,6 +156,27 @@ export async function exigirCamadasDaComparacao(page: Page, prazoMs = 20_000): P
     );
   });
   return { artes: m.artes, camadas: m.camadas };
+}
+
+/**
+ * Para print de página inteira: rola até o fim para disparar as imagens preguiçosas que ficam abaixo da dobra
+ * (em 360 px as capas empilham), espera todas decodificarem e volta ao topo.
+ */
+async function carregarPaginaInteira(page: Page): Promise<void> {
+  const altura = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < altura; y += 400) {
+    await page.evaluate((topo) => window.scrollTo(0, topo), y);
+    await pausa(120);
+  }
+  await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete && i.naturalWidth > 0));
+  // Barra fixa (a navegação inferior em 360 px) vai para o fim da página, não para o meio do print: a viewport
+  // passa a ter a altura do documento, e o print sai igual ao que se vê rolando até o fim.
+  const viewport = page.viewportSize();
+  if (viewport) {
+    await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, await page.evaluate(() => document.documentElement.scrollHeight)) });
+    await pausa(300);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 async function episodioPorTitulo(page: Page, titulo: string): Promise<number> {
@@ -178,100 +201,125 @@ interface Impressao {
 }
 
 async function gravar(page: Page, p: Impressao, opcoes: { paginaInteira?: boolean } = {}): Promise<string> {
-  const arquivo = path.join(IMAGENS, `${p.nome}.png`);
+  const arquivo = path.join(SAIDA, `${p.nome}.png`);
   const bruto = await page.screenshot({ fullPage: opcoes.paginaInteira ?? false });
   // Paleta reduzida: a imagem fica perceptivelmente igual e várias vezes menor no repositório.
   await sharp(bruto).png({ palette: true, quality: 85, compressionLevel: 9 }).toFile(arquivo);
   return `${p.nome}.png (${Math.round(statSync(arquivo).size / 1024)} KiB)`;
 }
 
+/** As quatro combinações de cada tela da D7: 1280 e 360 px, tema claro e escuro. */
+const COMBINACOES = [
+  [DESKTOP, "claro"],
+  [DESKTOP, "escuro"],
+  [CELULAR, "claro"],
+  [CELULAR, "escuro"],
+] as const;
+
 async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
   const feitos: string[] = [];
+  const url = (caminho: string) => `${BASE}${caminho}`;
   const imprimir = async (ctx: BrowserContext, p: Impressao, preparar: (page: Page) => Promise<void>, paginaInteira = false) => {
     const page = await ctx.newPage();
     await preparar(page);
+    if (paginaInteira) await carregarPaginaInteira(page);
     await aguardarImagens(page);
     feitos.push(await gravar(page, p, { paginaInteira }));
     await page.close();
   };
-  const url = (caminho: string) => `${BASE}${caminho}`;
 
-  // Autor (papel padrão): lista, conferência com erro e sem erro.
-  for (const [tela, tema] of [[DESKTOP, "claro"], [DESKTOP, "escuro"], [CELULAR, "claro"]] as const) {
-    const ctx = await contexto(browser, tela, tema, "autor");
-    await imprimir(ctx, { nome: `autor-lista-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+  // Ids dos episódios do seed (descobertos uma vez, em contexto à parte).
+  const ctxIds = await contexto(browser, DESKTOP, "claro", "autor");
+  const paginaIds = await ctxIds.newPage();
+  const idPublicado = await episodioPorTitulo(paginaIds, "A primeira luz");
+  const idSemVersao = await idDoEpisodioNaoPublicado(paginaIds, "Maré de areia");
+  await ctxIds.close();
+
+  // Cada tela da D7 nas quatro combinações (1280 e 360 px × claro e escuro): `nome-LARGURA-TEMA.png`.
+  for (const [tela, tema] of COMBINACOES) {
+    const sufixo = `${tela.largura}-${tema}`;
+    const marca = (nome: string): Impressao => ({ nome: `${nome}-${sufixo}`, tela, tema });
+
+    // Sem papel escolhido: início e papel de demonstração.
+    const publico = await contexto(browser, tela, tema);
+    await imprimir(publico, marca("inicio"), async (page) => {
+      await page.goto(url("/"));
+      await page.getByRole("heading", { level: 1, name: "Portal do autor" }).waitFor();
+    }, true);
+    await imprimir(publico, marca("papel"), async (page) => {
+      await page.goto(url("/papel"));
+      await page.getByRole("heading", { name: "Papel de demonstração" }).waitFor();
+    }, true);
+
+    // Leitor: lista e um idioma por tela.
+    await imprimir(publico, marca("leitor-lista"), async (page) => {
+      await page.goto(url("/ler"));
+      await page.getByRole("heading", { name: "Leitor" }).waitFor();
+    }, true); // as capas abaixo da dobra (360 px) carregam em `carregarPaginaInteira`
+    await imprimir(publico, marca("leitor-PORT"), async (page) => {
+      await page.goto(url(`/ler/${idPublicado}?idioma=PORT`));
+      await page.getByRole("navigation", { name: "Idioma dos balões" }).waitFor();
+    });
+    await publico.close();
+
+    // Autor: lista, envio, conferência com erro e sem erro.
+    const autor = await contexto(browser, tela, tema, "autor");
+    await imprimir(autor, marca("autor-lista"), async (page) => {
       await page.goto(url("/autor"));
       await page.getByRole("heading", { name: "Minhas obras" }).waitFor();
     }, true);
-
+    await imprimir(autor, marca("envio"), async (page) => {
+      await page.goto(url(`/autor/episodios/${idSemVersao}/enviar`));
+      await page.getByLabel(ROTULO_ENVIO).waitFor();
+    }, true);
     const abrirEnvio = async (page: Page, arquivos: string[]) => {
-      await page.goto(url("/autor"));
-      const id = await idDoEpisodioNaoPublicado(page, "Maré de areia");
-      await page.goto(url(`/autor/episodios/${id}/enviar`));
+      await page.goto(url(`/autor/episodios/${idSemVersao}/enviar`));
       await page.getByLabel(ROTULO_ENVIO).setInputFiles(arquivos);
       await page.getByRole("heading", { name: "Pré-conferência" }).waitFor();
     };
-    await imprimir(ctx, { nome: `conferencia-erro-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+    await imprimir(autor, marca("conferencia-erro"), async (page) => {
       await abrirEnvio(page, lotes.comBuraco);
       await page.getByText("Falta a página 3").waitFor();
     }, true);
-    await imprimir(ctx, { nome: `conferencia-ok-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+    await imprimir(autor, marca("conferencia-ok"), async (page) => {
       await abrirEnvio(page, lotes.valido);
       await page.getByText("Pelo menos 6 painéis").waitFor();
     }, true);
-    await ctx.close();
-  }
+    await autor.close();
 
-  // Papel de demonstração.
-  {
-    const ctx = await contexto(browser, DESKTOP, "claro");
-    await imprimir(ctx, { nome: "papel-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
-      await page.goto(url("/papel"));
-      await page.getByRole("heading", { name: "Papel de demonstração" }).waitFor();
-    });
-    await ctx.close();
-  }
-
-  // Moderação: fila e decisão lado a lado.
-  for (const [tela, tema] of [[DESKTOP, "claro"], [DESKTOP, "escuro"], [CELULAR, "claro"]] as const) {
-    const ctx = await contexto(browser, tela, tema, "moderador");
-    if (tela === DESKTOP && tema === "claro") {
-      await imprimir(ctx, { nome: "moderacao-fila-1280-claro", tela, tema }, async (page) => {
-        await page.goto(url("/moderacao"));
-        await page.getByRole("heading", { name: "Fila de moderação" }).waitFor();
-      });
-    }
-    await imprimir(ctx, { nome: `moderacao-decisao-${tela.largura}-${tema}`, tela, tema }, async (page) => {
+    // Moderador: fila, comparação e decisão, estado das versões.
+    const moderador = await contexto(browser, tela, tema, "moderador");
+    await imprimir(moderador, marca("moderacao-fila"), async (page) => {
       await page.goto(url("/moderacao"));
-      await page.getByRole("listitem").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar versão/ }).click();
+      await page.getByRole("heading", { name: "Fila de moderação" }).waitFor();
+    }, true);
+    // Rola até a página 2, a que o autor recolori, para o print mostrar a publicada e a revisão dessa página (lado a lado em
+    // 1280 px; empilhadas em 360 px, onde a viewport é mais alta para caberem as duas artes). Os botões Aprovar e Recusar
+    // ficam depois de todas as páginas e aparecem no print `moderacao-estado`/no GIF, não aqui.
+    await imprimir(moderador, marca("moderacao-decisao"), async (page) => {
+      await page.goto(url("/moderacao"));
+      await page.getByRole("row").filter({ hasText: "Episódio 1: A primeira luz" }).getByRole("link", { name: /Revisar/ }).click();
       await page.getByRole("button", { name: "Aprovar e publicar" }).waitFor();
       await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
-      await exigirCamadasDaComparacao(page); // falha o script se faltar balão em qualquer lado
+      if (tela !== DESKTOP) await page.setViewportSize({ width: tela.largura, height: 1500 });
+      await page.getByRole("heading", { name: /^Página 2/ }).evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await exigirCamadasDaComparacao(page); // 2 artes (publicada e revisão) com camada, também em 360 px; falha o script se faltar balão
     });
-    await ctx.close();
+    await imprimir(moderador, marca("moderacao-estado"), async (page) => {
+      await page.goto(url(`/moderacao/estado/${idPublicado}`));
+      await page.getByRole("heading", { level: 1, name: /A primeira luz/ }).waitFor();
+    }, true);
+    await moderador.close();
   }
 
-  // Leitor: lista, um idioma por tela, claro e escuro.
-  {
-    const ctx = await contexto(browser, DESKTOP, "claro");
-    await imprimir(ctx, { nome: "leitor-lista-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
-      await page.goto(url("/ler"));
-      await page.getByRole("heading", { name: "Leitor" }).waitFor();
-      await aguardarImagens(page, 2); // as duas capas do seed (o terceiro episódio só nasce no vídeo)
+  // Leitor em outros idiomas (360 px): balões em inglês no escuro e em chinês no claro.
+  for (const [idioma, tema] of [["ENG", "escuro"], ["ZHO", "claro"]] as const) {
+    const celular = await contexto(browser, CELULAR, tema);
+    await imprimir(celular, { nome: `leitor-${idioma}-360-${tema}`, tela: CELULAR, tema }, async (page) => {
+      await page.goto(url(`/ler/${idPublicado}?idioma=${idioma}`));
+      await page.getByRole("navigation", { name: "Idioma dos balões" }).waitFor();
     });
-    const id = await episodioPorTitulo(await ctx.newPage(), "A primeira luz");
-    await imprimir(ctx, { nome: "leitor-PORT-1280-claro", tela: DESKTOP, tema: "claro" }, async (page) => {
-      await page.goto(url(`/ler/${id}?idioma=PORT`));
-    });
-    await ctx.close();
-
-    for (const [idioma, tema] of [["ENG", "escuro"], ["ZHO", "claro"]] as const) {
-      const celular = await contexto(browser, CELULAR, tema);
-      await imprimir(celular, { nome: `leitor-${idioma}-360-${tema}`, tela: CELULAR, tema }, async (page) => {
-        await page.goto(url(`/ler/${id}?idioma=${idioma}`));
-      });
-      await celular.close();
-    }
+    await celular.close();
   }
   return feitos;
 }
@@ -280,7 +328,7 @@ async function tirarPrints(browser: Browser, lotes: Lotes): Promise<string[]> {
 
 const VIDEO: Tela = { largura: 960, altura: 600 };
 
-async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number }> {
+async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string): Promise<{ arquivo: string; publicacaoMs: number; erroAparece: number }> {
   const ctx = await browser.newContext({
     baseURL: BASE,
     locale: "pt-BR",
@@ -288,6 +336,7 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
     recordVideo: { dir: pastaDoVideo, size: { width: VIDEO.largura, height: VIDEO.altura } },
   });
   const page = await ctx.newPage();
+  const inicioDoVideo = Date.now(); // o vídeo começa com a página
   const url = (caminho: string) => `${BASE}${caminho}`;
   const escolherPapel = async (nome: "autor" | "moderador") => {
     await page.goto(url("/papel"));
@@ -305,8 +354,11 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   await page.getByLabel(ROTULO_ENVIO).waitFor();
   await pausa(800);
   await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.comBuraco);
-  await page.getByText("Falta a página 3").waitFor();
-  await pausa(2200);
+  const erro = page.getByText("Falta a página 3");
+  await erro.waitFor();
+  await erro.scrollIntoViewIfNeeded(); // o selo ERRO e o "Publicar" desabilitado entram no quadro, não só o topo da página
+  const erroAparece = (Date.now() - inicioDoVideo) / 1000;
+  await pausa(2600);
   await page.getByLabel(ROTULO_ENVIO).setInputFiles(lotes.valido);
   await page.getByText("Pelo menos 6 painéis").waitFor();
   await pausa(1600);
@@ -334,10 +386,9 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   await escolherPapel("moderador");
   await page.goto(url("/moderacao"));
   await pausa(1400);
-  await page.getByRole("listitem").filter({ hasText: "Episódio 2: Maré de areia" }).getByRole("link", { name: /Revisar versão/ }).click();
+  await page.getByRole("row").filter({ hasText: "Episódio 2: Maré de areia" }).getByRole("link", { name: /Revisar/ }).click();
   await page.getByRole("img", { name: "Revisão, página 2" }).waitFor();
-  await exigirCamadasDaComparacao(page);
-  await pausa(2000);
+  await pausa(2000); // o moderador lê o resumo da revisão
   // Rola até a página 2, a que o autor recolori, para a diferença aparecer antes de aprovar.
   await page.getByRole("heading", { name: /^Página 2/ }).scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 120);
@@ -380,10 +431,10 @@ async function gravarFluxo(browser: Browser, lotes: Lotes, pastaDoVideo: string)
   const video = page.video();
   await ctx.close(); // o vídeo só é finalizado ao fechar o contexto
   if (!video) throw new Error("O Playwright não gravou o vídeo.");
-  return { arquivo: await video.path(), publicacaoMs };
+  return { arquivo: await video.path(), publicacaoMs, erroAparece };
 }
 
-/** Converte o vídeo em GIF com paleta própria; reduz taxa e cores até caber em ~5 MB. */
+/** Converte o vídeo em GIF com paleta própria; reduz taxa e cores até caber em ~3 MiB. */
 function converterEmGif(video: string, destino: string): string {
   const tentativas = [
     { fps: 8, cores: 96, largura: 960 },
@@ -395,9 +446,9 @@ function converterEmGif(video: string, destino: string): string {
     const filtro = `fps=${t.fps},scale=${t.largura}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=${t.cores}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-vf", filtro, "-loop", "0", destino], { stdio: ["ignore", "ignore", "inherit"] });
     const tamanho = statSync(destino).size;
-    if (tamanho <= LIMITE_DO_GIF) return `${path.relative(RAIZ, destino)} · ${(tamanho / 1024 / 1024).toFixed(2)} MiB · ${t.largura} px · ${t.fps} quadros/s · ${t.cores} cores`;
+    if (tamanho <= LIMITE_DO_GIF) return `docs/imagens/${path.basename(destino)} · ${(tamanho / 1024 / 1024).toFixed(2)} MiB · ${t.largura} px · ${t.fps} quadros/s · ${t.cores} cores`;
   }
-  throw new Error("Nem a menor configuração coube em 5 MB; encurte o roteiro do vídeo.");
+  throw new Error("Nem a menor configuração coube em 3 MiB; encurte o roteiro do vídeo.");
 }
 
 // ---------- medidas ----------
@@ -440,6 +491,14 @@ async function montarLotes(raiz: string): Promise<Lotes> {
   return { valido, comBuraco, revisao };
 }
 
+/** Troca as imagens de `docs/imagens/` pelas da rodada: o que não sai do roteiro não fica órfão, e uma rodada que falha deixa as antigas. */
+function trocarImagens(comGif: boolean): void {
+  for (const arquivo of readdirSync(IMAGENS)) {
+    if (arquivo.endsWith(".png") || (comGif && arquivo.endsWith(".gif"))) rmSync(path.join(IMAGENS, arquivo));
+  }
+  for (const arquivo of readdirSync(SAIDA)) copyFileSync(path.join(SAIDA, arquivo), path.join(IMAGENS, arquivo));
+}
+
 // ---------- principal ----------
 
 async function principal(): Promise<void> {
@@ -450,26 +509,33 @@ async function principal(): Promise<void> {
   let browser: Browser | undefined;
   try {
     mkdirSync(IMAGENS, { recursive: true });
+    SAIDA = path.join(dados, "imagens"); // nada em `docs/imagens/` muda até a rodada inteira terminar
+    mkdirSync(SAIDA, { recursive: true });
     console.log(`Dados temporários: ${dados}`);
     rodar("npm", ["run", "--silent", "seed"], env);
     if (!argumentos.includes("--sem-build")) rodar("npm", ["run", "--silent", "build"], env);
     servidor = await subirServidor(env);
     // Chromium completo em modo headless novo, com `--lang`: o headless-shell padrão não traduz a interface nativa
     // (o botão do campo de arquivo sairia "Choose Files" nos prints, mesmo com `locale: "pt-BR"` no contexto).
-    browser = await chromium.launch({ headless: false, args: ["--headless=new", "--lang=pt-BR"], env: { ...process.env, LANGUAGE: "pt_BR" } });
+    browser = await chromium.launch({ headless: false, args: ["--headless=new", "--lang=pt-BR", "--hide-scrollbars"], env: { ...process.env, LANGUAGE: "pt_BR" } });
 
     const prints = await tirarPrints(browser, fixtures);
     console.log(`Prints (${prints.length}):\n  ${prints.join("\n  ")}`);
 
     let gif = "não gerado (--sem-gif)";
     let publicacaoMs = Number.NaN;
+    let erroDoGif = Number.NaN;
     if (!argumentos.includes("--sem-gif")) {
       const pastaDoVideo = path.join(dados, "video");
       const fluxo = await gravarFluxo(browser, fixtures, pastaDoVideo);
       publicacaoMs = fluxo.publicacaoMs;
-      gif = converterEmGif(fluxo.arquivo, path.join(IMAGENS, "fluxo.gif"));
+      erroDoGif = fluxo.erroAparece;
+      gif = converterEmGif(fluxo.arquivo, path.join(SAIDA, "fluxo.gif"));
     }
     console.log(`GIF: ${gif}`);
+    if (!Number.isNaN(erroDoGif)) console.log(`  o selo ERRO da conferência aparece em ~${erroDoGif.toFixed(1)} s do vídeo e fica ~2,6 s na tela`);
+    // Rodada completa: troca os prints (e o GIF, se foi regerado) de `docs/imagens/` pelos novos.
+    trocarImagens(!argumentos.includes("--sem-gif"));
 
     // Medidas para o README (a data sai do relógio desta execução).
     const corte = await medirCorte(fixtures.valido.find((f) => f.endsWith("003.webp")) as string);

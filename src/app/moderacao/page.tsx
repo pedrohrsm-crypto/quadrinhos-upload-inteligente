@@ -93,10 +93,10 @@ export default async function Moderacao({ searchParams }: Props) {
           <tbody>
             {itens.map(({ item, publicada, resumo }) => (
               <tr key={item.versaoId} data-versao={item.versaoId}>
-                <td className={estilos.episodio}>
+                <td className={estilos.episodio} data-rotulo="Episódio">
                   {item.obraTitulo} · Episódio {item.episodioNumero}: {item.episodioTitulo}
                 </td>
-                <td className={estilos.nowrap}>
+                <td className={estilos.nowrap} data-rotulo="Versão">
                   <span className={estilos.empilhado}>
                     <span>Versão {item.versaoNumero}</span>
                     {publicada ? (
@@ -104,13 +104,13 @@ export default async function Moderacao({ searchParams }: Props) {
                     ) : null}
                   </span>
                 </td>
-                <td className={estilos.nowrap}>
+                <td className={estilos.nowrap} data-rotulo="Páginas">
                   {item.totalDePaginas} {item.totalDePaginas === 1 ? "página" : "páginas"}
                 </td>
-                <td className={estilos.nowrap}>
+                <td className={estilos.nowrap} data-rotulo="Enviada em">
                   <time dateTime={item.criadaEm}>{dataCurta(item.criadaEm)} (UTC)</time>
                 </td>
-                <td>
+                <td data-rotulo="Mudanças">
                   <span className={estilos.empilhado}>
                     <span className={estilos.resumo}>{resumo}</span>
                     {item.notaDoAutor ? (
@@ -118,7 +118,7 @@ export default async function Moderacao({ searchParams }: Props) {
                     ) : null}
                   </span>
                 </td>
-                <td className={estilos.celulaAcao}>
+                <td className={estilos.celulaAcao} data-rotulo="Ação">
                   <Botao href={`/moderacao/${item.versaoId}`} variante="secundario" icone="seta">
                     Revisar<span className="so-leitor"> versão {item.versaoNumero} de {item.obraTitulo}</span>
                   </Botao>

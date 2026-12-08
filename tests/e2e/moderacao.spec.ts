@@ -134,6 +134,10 @@ test("moderador recusa: sem justificativa dá erro visível; com justificativa s
   // Espera a resposta desta tentativa: o alerta da anterior já estaria na tela e o campo remonta com o texto devolvido.
   await expect(formulario).toHaveAttribute("data-tentativa", "1");
   await expect(formulario.getByRole("alert")).toContainText("pelo menos 10 caracteres");
+  // O erro VISÍVEL (selo com ícone e palavra), não só a cópia de 1 px para o leitor de tela.
+  await expect(formulario.getByText(/ERRO · .*pelo menos 10 caracteres/)).toBeVisible();
+  expect((await formulario.getByText(/ERRO · .*pelo menos 10 caracteres/).boundingBox())!.width).toBeGreaterThan(100);
+  await expect(formulario.getByRole("alert")).toHaveCount(1); // um só alerta: o próprio erro visível
   await expect(justificativa).toHaveAttribute("aria-invalid", "true");
 
   await justificativa.fill("curta");
@@ -238,9 +242,26 @@ test("fila em tabela: cabeçalho semântico (th scope=col) e linhas de 3rem; a 3
     if (!comNota) expect(altura).toBeLessThanOrEqual(48.5);
   }
 
+  // A região da tabela não rola: a 1280 px e, empilhada em cartões, a 360 px (coluna "Páginas" e todas as outras inteiras).
+  const regiao = page.getByRole("region", { name: "Revisões pendentes" });
+  expect(await regiao.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  // No desktop o cabeçalho é a tabela de verdade: os rótulos de célula só existem na pilha de cartões.
+  expect(await tabela.locator("tbody tr").first().locator("td").evaluateAll((tds) => tds.every((td) => getComputedStyle(td, "::before").content === "none"))).toBe(true);
+
+  await page.setViewportSize({ width: 768, height: 900 }); // tablet: a tabela de seis colunas não cabe, então também empilha
+  await page.goto("/moderacao");
+  expect(await regiao.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/moderacao");
   await expect(tabela).toBeVisible();
   const larguras = await page.evaluate(() => ({ rolavel: document.documentElement.scrollWidth, janela: document.documentElement.clientWidth }));
   expect(larguras.rolavel).toBeLessThanOrEqual(larguras.janela);
+  expect(await regiao.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  // Nenhuma célula passa da borda da região (o "PÁGIN…" cortado do print) e cada uma diz de que coluna é.
+  const celulas = await tabela.locator("tbody td").evaluateAll((tds, limite) => tds.map((td) => td.getBoundingClientRect().right <= limite + 0.5), (await regiao.boundingBox())!.x + (await regiao.boundingBox())!.width);
+  expect(celulas.length).toBeGreaterThan(0);
+  expect(celulas.every(Boolean)).toBe(true);
+  const rotulos = await tabela.locator("tbody tr").first().locator("td").evaluateAll((tds) => tds.map((td) => getComputedStyle(td, "::before").content));
+  expect(rotulos).toEqual(['"Episódio"', '"Versão"', '"Páginas"', '"Enviada em"', '"Mudanças"', '"Ação"']);
 });

@@ -12,7 +12,7 @@ const INICIAL: EstadoDoFormulario = { erro: null, justificativa: "", tentativa: 
 
 /**
  * Aprovar ou recusar. Sem `required` no campo: a regra da justificativa é do servidor e o erro aparece aqui,
- * em selo (primitivo Campo) e, para o leitor de tela, também como alerta (o Campo não tem papel `alert`).
+ * em selo (primitivo Campo), que é também o alerta anunciado ao leitor de tela (`alerta`): um só elemento.
  */
 export function FormularioDeDecisao({ versaoId, versaoNumero }: { versaoId: number; versaoNumero: number }) {
   const [estado, acao, enviando] = useActionState(decidir, INICIAL);
@@ -35,12 +35,8 @@ export function FormularioDeDecisao({ versaoId, versaoNumero }: { versaoId: numb
           rotulo={`Justificativa da recusa (obrigatória para recusar, mínimo de ${JUSTIFICATIVA_MINIMA} caracteres)`}
           defaultValue={estado.justificativa}
           erro={estado.erro ?? undefined}
+          alerta
         />
-        {estado.erro ? (
-          <div role="alert" className="so-leitor">
-            {estado.erro}
-          </div>
-        ) : null}
         <div className={estilos.botoes}>
           <Botao
             type="submit"

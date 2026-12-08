@@ -48,6 +48,14 @@ describe("primitivos de interface", () => {
     expect(com).toMatch(/id="j-erro"[\s\S]*ERRO[\s\S]*Mínimo de 10 caracteres\./);
   });
 
+  test("Campo: `alerta` faz do próprio erro visível o role=alert; sem a prop (ou sem erro) não há alerta", () => {
+    const base = { rotulo: "Justificativa", multilinha: true, name: "j", id: "j" } as const;
+    const comAlerta = html(h(Campo, { ...base, erro: "Mínimo de 10 caracteres.", alerta: true }));
+    expect(comAlerta).toMatch(/<p id="j-erro"[^>]*role="alert"[^>]*>[\s\S]*ERRO[\s\S]*Mínimo de 10 caracteres\./);
+    expect(html(h(Campo, { ...base, erro: "Mínimo de 10 caracteres." }))).not.toContain("role=");
+    expect(html(h(Campo, { ...base, alerta: true }))).not.toContain("role=");
+  });
+
   test("Balao: role note por padrão e alert quando pedido", () => {
     expect(html(h(Balao, { children: "Dica" }))).toContain('role="note"');
     expect(html(h(Balao, { role: "alert", titulo: "Erro", children: "Corrija" }))).toMatch(/role="alert"[\s\S]*Erro[\s\S]*Corrija/);

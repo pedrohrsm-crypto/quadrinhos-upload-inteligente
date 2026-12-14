@@ -95,6 +95,12 @@ npm run e2e         # 44 testes de ponta a ponta (Playwright), contra o build de
 
 O CI (`.github/workflows/ci.yml`) roda os mesmos quatro, com Node 22, em todo pull request.
 
+## Competências
+
+**Principais:** Next.js · React.js · TypeScript · Processamento de imagens · Internacionalização (i18n)
+
+**Também usadas:** Upload de arquivos · Moderação de conteúdo · SQLite · Playwright · Design responsivo
+
 ## Decisões técnicas
 
 Cada decisão com o porquê e o que mudaria na versão completa.
